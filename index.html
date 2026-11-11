@@ -54,8 +54,63 @@
         <button id="btn-open-backup" class="btn btn-icon-only" title="Copia de seguridad y configuración">
           ⚙️
         </button>
+
+        <button id="btn-dm-lock" class="btn btn-icon-only btn-dm-lock" title="Acceso de DM">
+          🔒
+        </button>
       </div>
     </header>
+
+    <!-- Barra de Herramientas de DM (Solo activa al desbloquear con PIN) -->
+    <div id="dm-toolbar" class="dm-toolbar hidden">
+      <div class="dm-toolbar-content">
+        <div class="dm-toolbar-brand">
+          <span class="dm-badge">👑 MODO DM</span>
+          <span id="dm-active-map-name" class="dm-active-map-tag">Mapa: Chult DM</span>
+        </div>
+
+        <div class="dm-toolbar-actions">
+          <button id="btn-dm-lens" class="btn-dm-action" title="Lupa Peeking (Revelar mapa DM al mover el cursor)">
+            <span class="btn-icon">🔍</span>
+            <span class="btn-label">Lupa</span>
+          </button>
+
+          <button id="btn-dm-full-map" class="btn-dm-action" title="Ver todo el mapa completo de DM">
+            <span class="btn-icon">🗺️</span>
+            <span class="btn-label">Mapa DM</span>
+          </button>
+
+          <button id="btn-dm-factions-toggle" class="btn-dm-action" title="Territorios y Facciones">
+            <span class="btn-icon">⚔️</span>
+            <span class="btn-label">Facciones</span>
+          </button>
+
+          <button id="btn-dm-open-map-settings" class="btn-dm-action" title="Cambiar imagen de origen del mapa">
+            <span class="btn-icon">🖼️</span>
+            <span class="btn-label">Imagen</span>
+          </button>
+
+          <button id="btn-dm-lockout" class="btn-dm-action btn-dm-danger" title="Bloquear y volver a Modo Jugador">
+            <span class="btn-icon">🔒</span>
+            <span class="btn-label">Bloquear</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Subpanel de Facciones de DM -->
+      <div id="dm-factions-subpanel" class="dm-factions-subpanel hidden">
+        <div class="factions-subpanel-header">
+          <div class="factions-subpanel-title">
+            <strong>⚔️ Delimitación de Facciones</strong>
+            <span class="factions-hint">Clic en una facción y luego en el hexágono para asignar/quitar (soporta disputas).</span>
+          </div>
+          <button id="btn-add-faction" class="btn btn-sm btn-primary">+ Nueva Facción</button>
+        </div>
+        <div id="dm-factions-palette" class="dm-factions-palette">
+          <!-- Renderizado dinámico de botones de facción -->
+        </div>
+      </div>
+    </div>
 
 
 
@@ -94,6 +149,9 @@
     <main id="map-viewport" class="map-viewport cursor-grab">
       <div id="map-container" class="map-container">
         <img id="map-image" src="MAPS - Chult 2.0 PC - Numerado.png" alt="Mapa de Chult Numerado" draggable="false">
+        <img id="dm-map-image" class="dm-map-image hidden" src="MAPS - Chult 2.0 DM.png" alt="Mapa de Chult DM" draggable="false">
+        <div id="peeking-lens-ring" class="peeking-lens-ring hidden"></div>
+        <svg id="factions-svg" class="factions-svg" viewBox="0 0 2816 2048"></svg>
         <svg id="route-svg" class="route-svg" viewBox="0 0 2816 2048" fill="none"></svg>
         <svg id="measure-svg" class="measure-svg" viewBox="0 0 2816 2048" fill="none"></svg>
         <div id="markers-layer" class="markers-layer"></div>
@@ -206,6 +264,15 @@
           <div class="form-group">
             <label for="marker-notes" class="form-label">Notas y Descubrimientos:</label>
             <textarea id="marker-notes" class="form-textarea" rows="4" placeholder="Peligros detectados, pistas, botín, trampas o nombres de PNJs..."></textarea>
+          </div>
+
+          <!-- Marcador Secreto (Solo visible para DM) -->
+          <div id="form-group-secret" class="form-group form-group-secret hidden">
+            <label class="checkbox-label-prominent secret-checkbox-label">
+              <input type="checkbox" id="marker-secret">
+              <span class="custom-check-box secret-check-box"></span>
+              <span>👁️ Marcador Secreto (Solo visible en Visión de DM)</span>
+            </label>
           </div>
 
           <!-- Botones de Acción -->
@@ -322,6 +389,103 @@
           <button type="button" id="btn-save-party-notes" class="btn btn-primary">
             Guardar Notas
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de PIN de DM -->
+    <div id="dm-pin-modal" class="modal-backdrop hidden">
+      <div class="modal-card modal-card-sm">
+        <div class="modal-header">
+          <div class="modal-header-icon-title">
+            <span class="modal-header-icon">👑</span>
+            <h3 id="dm-pin-modal-title" class="modal-title">Acceso de DM</h3>
+          </div>
+          <button id="btn-dm-pin-close" class="btn-close-subtle">✕</button>
+        </div>
+        <div class="modal-body">
+          <p id="dm-pin-modal-desc" class="modal-desc">
+            Ingresa tu PIN de seguridad para desbloquear la visión completa de DM.
+          </p>
+          <div class="form-group">
+            <input type="password" id="input-dm-pin" class="form-input text-center font-mono" placeholder="••••" maxlength="8" autocomplete="off">
+            <span id="dm-pin-error" class="form-error-msg hidden">PIN incorrecto. Inténtalo de nuevo.</span>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-dm-pin-cancel" class="btn btn-secondary">Cancelar</button>
+          <button id="btn-dm-pin-submit" class="btn btn-primary">Entrar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Configurar Imagen del Mapa de DM -->
+    <div id="dm-map-modal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div class="modal-header-icon-title">
+            <span class="modal-header-icon">🖼️</span>
+            <h3 class="modal-title">Imagen de Origen del Mapa DM</h3>
+          </div>
+          <button id="btn-dm-map-close" class="btn-close-subtle">✕</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-desc">
+            Selecciona la fuente de la imagen con todos los secretos que usará la Lupa y la Visión de DM.
+          </p>
+
+          <div class="dm-map-options">
+            <label class="dm-map-option-card">
+              <input type="radio" name="dm-map-choice" value="default" checked>
+              <div class="option-content">
+                <strong>Archivo local predeterminado</strong>
+                <span class="option-sub"><code>MAPS - Chult 2.0 DM.png</code> en la carpeta del proyecto.</span>
+              </div>
+            </label>
+
+            <label class="dm-map-option-card">
+              <input type="radio" name="dm-map-choice" value="custom">
+              <div class="option-content">
+                <strong>Subir imagen desde mi equipo</strong>
+                <span class="option-sub">Guarda cualquier imagen en alta resolución en tu navegador (IndexedDB).</span>
+                <input type="file" id="input-dm-map-file" accept="image/*" class="mt-2">
+              </div>
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-dm-map-cancel" class="btn btn-secondary">Cancelar</button>
+          <button id="btn-dm-map-save" class="btn btn-primary">Aplicar Mapa</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal para Crear / Editar Facción -->
+    <div id="faction-modal" class="modal-backdrop hidden">
+      <div class="modal-card modal-card-sm">
+        <div class="modal-header">
+          <div class="modal-header-icon-title">
+            <span class="modal-header-icon">⚔️</span>
+            <h3 class="modal-title">Nueva Facción</h3>
+          </div>
+          <button id="btn-faction-modal-close" class="btn-close-subtle">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="input-faction-name" class="form-label">Nombre de la Facción:</label>
+            <input type="text" id="input-faction-name" class="form-input" placeholder="ej. Goblins Batiri, Yuan-ti..." autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="input-faction-color" class="form-label">Color del Territorio:</label>
+            <div class="color-picker-row">
+              <input type="color" id="input-faction-color" class="form-color-picker" value="#ef4444">
+              <span id="faction-color-hex" class="color-hex-tag font-mono">#ef4444</span>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-faction-cancel" class="btn btn-secondary">Cancelar</button>
+          <button id="btn-faction-save" class="btn btn-primary">Guardar Facción</button>
         </div>
       </div>
     </div>

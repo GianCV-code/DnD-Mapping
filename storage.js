@@ -2,6 +2,10 @@
 const STORAGE_KEY = "chult_campaign_markers_v1";
 const PARTY_KEY = "chult_campaign_party_v1";
 const ROUTE_KEY = "chult_campaign_route_v1";
+const DM_PIN_HASH_KEY = "chult_dm_pin_hash_v1";
+const FACTIONS_KEY = "chult_campaign_factions_v1";
+const HEX_FACTIONS_KEY = "chult_campaign_hex_factions_v1";
+const DM_MAP_SETTINGS_KEY = "chult_dm_map_settings_v1";
 
 let listeners = [];
 let markersCache = null;
@@ -11,6 +15,12 @@ let partyCache = null;
 
 let routeListeners = [];
 let routeCache = null;
+
+let factionsListeners = [];
+let factionsCache = null;
+
+let hexFactionsListeners = [];
+let hexFactionsCache = null;
 
 // --- Marcadores ---
 export function getMarkers() {
@@ -176,14 +186,285 @@ export function clearRoute() {
   return saveRoute(null);
 }
 
+// --- Seguridad y PIN de DM ---
+async function hashPin(pin) {
+  const enc = new TextEncoder().encode(String(pin).trim());
+  const buf = await crypto.subtle.digest("SHA-256", enc);
+  return Array.from(new Uint8Array(buf))
+    .map(b => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export function hasDmPin() {
+  try {
+    return Boolean(localStorage.getItem(DM_PIN_HASH_KEY));
+  } catch (err) {
+    return false;
+  }
+}
+
+export async function setDmPin(pin) {
+  if (!pin || String(pin).trim().length < 4) {
+    throw new Error("El PIN debe tener al menos 4 dígitos o caracteres.");
+  }
+  const hash = await hashPin(pin);
+  localStorage.setItem(DM_PIN_HASH_KEY, hash);
+  return true;
+}
+
+export async function verifyDmPin(pin) {
+  try {
+    const stored = localStorage.getItem(DM_PIN_HASH_KEY);
+    if (!stored) return false;
+    const computed = await hashPin(pin);
+    return stored === computed;
+  } catch (err) {
+    console.error("Error verificando PIN:", err);
+    return false;
+  }
+}
+
+// --- Facciones de Campaña ---
+const DEFAULT_FACTIONS = [
+  { id: "fac_batiri", name: "Goblins Batiri", color: "#ef4444" },
+  { id: "fac_flaming_fist", name: "Puño Llameante", color: "#3b82f6" },
+  { id: "fac_undead", name: "Tierras No-Muertas", color: "#8b5cf6" },
+  { id: "fac_grung", name: "Grungs (Dungrunglung)", color: "#10b981" },
+  { id: "fac_yuanti", name: "Yuan-ti (Omu)", color: "#f59e0b" },
+  { id: "fac_aarakocra", name: "Aarakocra (Kir Sabal)", color: "#06b6d4" }
+];
+
+export function getFactions() {
+  if (factionsCache !== null) return factionsCache;
+  try {
+    const raw = localStorage.getItem(FACTIONS_KEY);
+    factionsCache = raw ? JSON.parse(raw) : DEFAULT_FACTIONS;
+  } catch (err) {
+    factionsCache = [...DEFAULT_FACTIONS];
+  }
+  return factionsCache;
+}
+
+export function subscribeFactions(callback) {
+  factionsListeners.push(callback);
+  callback(getFactions());
+  return () => {
+    factionsListeners = factionsListeners.filter(cb => cb !== callback);
+  };
+}
+
+function notifyFactionsListeners() {
+  const data = getFactions();
+  factionsListeners.forEach(cb => {
+    try { cb(data); } catch (e) { console.error(e); }
+  });
+}
+
+export function saveFaction(factionData) {
+  const factions = [...getFactions()];
+  if (!factionData.id) {
+    const newFac = {
+      ...factionData,
+      id: "fac_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6)
+    };
+    factions.push(newFac);
+  } else {
+    const idx = factions.findIndex(f => f.id === factionData.id);
+    if (idx !== -1) {
+      factions[idx] = { ...factions[idx], ...factionData };
+    } else {
+      factions.push(factionData);
+    }
+  }
+  factionsCache = factions;
+  try {
+    localStorage.setItem(FACTIONS_KEY, JSON.stringify(factions));
+  } catch (err) {
+    console.error("Error guardando facciones:", err);
+  }
+  notifyFactionsListeners();
+  return factions;
+}
+
+export function deleteFaction(factionId) {
+  let factions = getFactions().filter(f => f.id !== factionId);
+  factionsCache = factions;
+  try {
+    localStorage.setItem(FACTIONS_KEY, JSON.stringify(factions));
+  } catch (err) {
+    console.error(err);
+  }
+  notifyFactionsListeners();
+
+  // Limpiar también las referencias a esta facción en los hexágonos
+  const hexMap = getHexFactions();
+  let changed = false;
+  for (const hexId in hexMap) {
+    if (hexMap[hexId].includes(factionId)) {
+      hexMap[hexId] = hexMap[hexId].filter(id => id !== factionId);
+      if (hexMap[hexId].length === 0) {
+        delete hexMap[hexId];
+      }
+      changed = true;
+    }
+  }
+  if (changed) {
+    persistHexFactions(hexMap);
+  }
+}
+
+// --- Territorios Hexagonales (hexFactions: { [hexId]: string[] }) ---
+export function getHexFactions() {
+  if (hexFactionsCache !== null) return hexFactionsCache;
+  try {
+    const raw = localStorage.getItem(HEX_FACTIONS_KEY);
+    hexFactionsCache = raw ? JSON.parse(raw) : {};
+  } catch (err) {
+    hexFactionsCache = {};
+  }
+  return hexFactionsCache;
+}
+
+export function subscribeHexFactions(callback) {
+  hexFactionsListeners.push(callback);
+  callback(getHexFactions());
+  return () => {
+    hexFactionsListeners = hexFactionsListeners.filter(cb => cb !== callback);
+  };
+}
+
+function persistHexFactions(hexMap) {
+  hexFactionsCache = hexMap;
+  try {
+    localStorage.setItem(HEX_FACTIONS_KEY, JSON.stringify(hexMap));
+  } catch (err) {
+    console.error("Error guardando hexFactions:", err);
+  }
+  hexFactionsListeners.forEach(cb => {
+    try { cb(hexFactionsCache); } catch (e) { console.error(e); }
+  });
+}
+
+export function toggleHexFaction(hexId, factionId) {
+  const hexMap = { ...getHexFactions() };
+  const current = hexMap[hexId] ? [...hexMap[hexId]] : [];
+  let updated;
+  if (current.includes(factionId)) {
+    updated = current.filter(id => id !== factionId);
+  } else {
+    updated = [...current, factionId];
+  }
+
+  if (updated.length === 0) {
+    delete hexMap[hexId];
+  } else {
+    hexMap[hexId] = updated;
+  }
+
+  persistHexFactions(hexMap);
+  return hexMap;
+}
+
+export function clearHexFactions() {
+  persistHexFactions({});
+}
+
+// --- Ajustes e Imagen del Mapa de DM (IndexedDB) ---
+const IDB_NAME = "ChultMapDB_v1";
+const IDB_STORE = "dm_images";
+
+function openIndexedDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function saveCustomDmMapImage(fileBlob) {
+  try {
+    const db = await openIndexedDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put(fileBlob, "custom_dm_map");
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (err) {
+    console.error("Error guardando imagen en IndexedDB:", err);
+    throw err;
+  }
+}
+
+export async function getCustomDmMapImage() {
+  try {
+    const db = await openIndexedDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).get("custom_dm_map");
+      req.onsuccess = () => {
+        if (req.result) {
+          resolve(URL.createObjectURL(req.result));
+        } else {
+          resolve(null);
+        }
+      };
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn("No se pudo cargar imagen personalizada de IndexedDB:", err);
+    return null;
+  }
+}
+
+export async function clearCustomDmMapImage() {
+  try {
+    const db = await openIndexedDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).delete("custom_dm_map");
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+export function getDmMapSettings() {
+  try {
+    const raw = localStorage.getItem(DM_MAP_SETTINGS_KEY);
+    return raw ? JSON.parse(raw) : { sourceUrl: "MAPS - Chult 2.0 DM.png", isCustom: false };
+  } catch (err) {
+    return { sourceUrl: "MAPS - Chult 2.0 DM.png", isCustom: false };
+  }
+}
+
+export function saveDmMapSettings(settings) {
+  try {
+    localStorage.setItem(DM_MAP_SETTINGS_KEY, JSON.stringify(settings));
+  } catch (err) {
+    console.error(err);
+  }
+}
+
 // --- Copia de Seguridad ---
 export function exportBackup() {
   const backupObject = {
-    version: 3,
+    version: 4,
     date: new Date().toISOString(),
     markers: getMarkers(),
     party: getPartyPosition(),
-    route: getRoute()
+    route: getRoute(),
+    factions: getFactions(),
+    hexFactions: getHexFactions(),
+    dmSettings: getDmMapSettings()
   };
   const data = JSON.stringify(backupObject, null, 2);
   const blob = new Blob([data], { type: "application/json" });
@@ -207,7 +488,7 @@ export function importBackup(file) {
           notifyListeners();
           resolve(imported.length);
         } else if (imported && Array.isArray(imported.markers)) {
-          // Versión 2 o 3 con grupo, ruta y marcadores
+          // Versión 2, 3 o 4 con grupo, ruta, marcadores y facciones
           persistMarkers(imported.markers);
           notifyListeners();
           if (imported.party) {
@@ -215,6 +496,17 @@ export function importBackup(file) {
           }
           if (imported.route !== undefined) {
             saveRoute(imported.route);
+          }
+          if (Array.isArray(imported.factions)) {
+            factionsCache = imported.factions;
+            localStorage.setItem(FACTIONS_KEY, JSON.stringify(imported.factions));
+            notifyFactionsListeners();
+          }
+          if (imported.hexFactions) {
+            persistHexFactions(imported.hexFactions);
+          }
+          if (imported.dmSettings) {
+            saveDmMapSettings(imported.dmSettings);
           }
           resolve(imported.markers.length);
         } else {

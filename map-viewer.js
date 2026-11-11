@@ -12,12 +12,16 @@ export class MapViewer {
     measureSvgEl,
     routeBadgeEl,
     measureBadgeEl,
+    dmMapImageEl,
+    peekingLensRingEl,
+    factionsSvgEl,
     onMarkerClick,
     onMarkerMove,
     onMapClick,
     onPartyClick,
     onMovePartyClick,
     onMoveMarkerClick,
+    onHexClick,
     onRouteUpdate,
     onRouteFinish,
     onRouteDelete,
@@ -26,6 +30,9 @@ export class MapViewer {
     this.viewportEl = viewportEl;
     this.mapContainerEl = mapContainerEl;
     this.mapImageEl = mapImageEl;
+    this.dmMapImageEl = dmMapImageEl;
+    this.peekingLensRingEl = peekingLensRingEl;
+    this.factionsSvgEl = factionsSvgEl;
     this.markersLayerEl = markersLayerEl;
     this.partyLayerEl = partyLayerEl;
     this.routeSvgEl = routeSvgEl;
@@ -38,10 +45,16 @@ export class MapViewer {
     this.onPartyClick = onPartyClick;
     this.onMovePartyClick = onMovePartyClick;
     this.onMoveMarkerClick = onMoveMarkerClick;
+    this.onHexClick = onHexClick;
     this.onRouteUpdate = onRouteUpdate;
     this.onRouteFinish = onRouteFinish;
     this.onRouteDelete = onRouteDelete;
     this.onRouteBadgeClick = onRouteBadgeClick;
+
+    // Estado de Lupa Peeking y Mapa de DM
+    this.isPeekingLensActive = false;
+    this.isFullDmMapVisible = false;
+    this.peekingRadius = 140;
 
     // Estado de transformación
     this.scale = 0.5;
@@ -127,7 +140,7 @@ export class MapViewer {
     this.mode = mode;
     this.activeIconType = iconType;
 
-    if (mode === "add_pin" || mode === "measure" || mode === "move_party" || mode === "move_marker") {
+    if (mode === "add_pin" || mode === "measure" || mode === "move_party" || mode === "move_marker" || mode === "paint_faction") {
       this.viewportEl.classList.add("cursor-crosshair");
       this.viewportEl.classList.remove("cursor-grab", "cursor-grabbing");
     } else {
@@ -135,9 +148,9 @@ export class MapViewer {
       this.viewportEl.classList.add("cursor-grab");
     }
 
-    if (mode !== "measure") {
+    if (mode !== "measure" && mode !== "paint_faction") {
       this.clearActiveMeasurement();
-    } else {
+    } else if (mode === "measure") {
       // Al entrar en modo camino: si ya hay una ruta guardada, permitir editarla o verla
       if (this.savedRoute && this.savedRoute.points && this.savedRoute.points.length > 0) {
         this.routePoints = [...this.savedRoute.points];
@@ -237,6 +250,31 @@ export class MapViewer {
         }
       }
       return;
+    }
+
+    // Lupa Peeking: si está activa, actualizar el clip-path y posición del aro de la lente
+    if (this.isPeekingLensActive && !this.isDragging) {
+      const coords = this.screenToMapPercent(e.clientX, e.clientY);
+      if (coords && coords.x >= 0 && coords.x <= 100 && coords.y >= 0 && coords.y <= 100) {
+        const pxX = (coords.x / 100) * 2816;
+        const pxY = (coords.y / 100) * 2048;
+        this.updatePeekingLens(pxX, pxY);
+      } else {
+        this.hidePeekingLens();
+      }
+    }
+
+    // Modo pintar facción: previsualizar hexágono al pasar el cursor
+    if (this.mode === "paint_faction" && !this.isDragging) {
+      const coords = this.screenToMapPercent(e.clientX, e.clientY);
+      if (coords) {
+        const curPxX = (coords.x / 100) * 2816;
+        const curPxY = (coords.y / 100) * 2048;
+        const snapped = this.snapToHexCenter(curPxX, curPxY);
+        if (snapped) {
+          this.drawHoverHex(snapped);
+        }
+      }
     }
 
     // Si estamos en modo camino/regla sin arrastrar, previsualizar snap al hexágono y paso
@@ -479,6 +517,13 @@ export class MapViewer {
       if (this.onMoveMarkerClick) {
         this.onMoveMarkerClick(coords.x, coords.y);
       }
+    } else if (this.mode === "paint_faction") {
+      const pxX = (coords.x / 100) * 2816;
+      const pxY = (coords.y / 100) * 2048;
+      const snapped = this.snapToHexCenter(pxX, pxY);
+      if (snapped && this.onHexClick) {
+        this.onHexClick(snapped.hexId, snapped);
+      }
     } else if (this.mode === "measure") {
       const pxX = (coords.x / 100) * 2816;
       const pxY = (coords.y / 100) * 2048;
@@ -667,6 +712,164 @@ export class MapViewer {
     ].join(" ");
   }
 
+  getHexCenterFromId(hexId) {
+    if (!hexId || hexId.length !== 4) return null;
+    const colNum = parseInt(hexId.slice(0, 2), 10);
+    const rowNum = parseInt(hexId.slice(2, 4), 10);
+    if (isNaN(colNum) || isNaN(rowNum)) return null;
+
+    const colDx = 110.85125168440817;
+    const col0X = 36.5;
+    const c = colNum - 1;
+    const r = rowNum - 1;
+
+    const cx = col0X + c * colDx;
+    let cy;
+    if (c % 2 === 0) {
+      // Columnas impares de numeración (01, 03...): cy = 63 + r * 128
+      cy = 63.0 + r * 128.0;
+    } else {
+      // Columnas pares de numeración (02, 04...): cy = -1 + r * 128
+      cy = -1.0 + r * 128.0;
+    }
+    return { cx, cy, colNum, rowNum };
+  }
+
+  // --- Renderizado de Facciones y Territorios en Disputa ---
+  renderFactions(hexFactionsMap = {}, factionsList = [], isDmUnlocked = false) {
+    if (!this.factionsSvgEl) return;
+    if (!isDmUnlocked || !hexFactionsMap) {
+      this.factionsSvgEl.innerHTML = "";
+      return;
+    }
+
+    const factionById = new Map();
+    (factionsList || []).forEach(f => factionById.set(f.id, f));
+
+    const patterns = [];
+    const polygons = [];
+    const processedPatterns = new Set();
+
+    for (const [hexId, factionIds] of Object.entries(hexFactionsMap)) {
+      if (!factionIds || factionIds.length === 0) continue;
+      const center = this.getHexCenterFromId(hexId);
+      if (!center) continue;
+
+      const pts = this.getHexPolygonPoints(center.cx, center.cy);
+
+      if (factionIds.length === 1) {
+        const fac = factionById.get(factionIds[0]);
+        const color = fac ? fac.color : "#ef4444";
+        polygons.push(`
+          <polygon 
+            data-hex-id="${hexId}" 
+            points="${pts}" 
+            fill="${color}" 
+            fill-opacity="0.38" 
+            stroke="${color}" 
+            stroke-width="2.5" 
+            class="hex-faction-poly"
+          >
+            <title>${fac ? fac.name : 'Facción'} (Hex ${hexId})</title>
+          </polygon>
+        `);
+      } else {
+        // Territorio en disputa (2 o más facciones)
+        const colors = factionIds.map(id => (factionById.get(id) ? factionById.get(id).color : "#cccccc"));
+        const patId = "dispute_" + factionIds.map(id => id.replace(/[^a-zA-Z0-9]/g, "")).join("_");
+
+        if (!processedPatterns.has(patId)) {
+          processedPatterns.add(patId);
+          const stripeWidth = 24 / colors.length;
+          const rects = colors.map((col, idx) => `
+            <rect x="${idx * stripeWidth}" width="${stripeWidth}" height="24" fill="${col}" fill-opacity="0.45" />
+          `).join("");
+
+          patterns.push(`
+            <pattern id="${patId}" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              ${rects}
+            </pattern>
+          `);
+        }
+
+        const facNames = factionIds.map(id => (factionById.get(id) ? factionById.get(id).name : id)).join(" vs ");
+        polygons.push(`
+          <polygon 
+            data-hex-id="${hexId}" 
+            points="${pts}" 
+            fill="url(#${patId})" 
+            stroke="#f59e0b" 
+            stroke-width="3" 
+            stroke-dasharray="6 3" 
+            class="hex-faction-poly dispute"
+          >
+            <title>Disputa: ${facNames} (Hex ${hexId})</title>
+          </polygon>
+        `);
+      }
+    }
+
+    this.factionsSvgEl.innerHTML = `
+      <defs>
+        ${patterns.join("\n")}
+      </defs>
+      <g class="factions-group">
+        ${polygons.join("\n")}
+      </g>
+    `;
+  }
+
+  // --- Métodos de Lupa Peeking y Mapa DM ---
+  setPeekingLensActive(active) {
+    this.isPeekingLensActive = active;
+    if (!active) {
+      this.hidePeekingLens();
+    }
+  }
+
+  updatePeekingLens(pxX, pxY) {
+    if (!this.dmMapImageEl || !this.peekingLensRingEl) return;
+    this.dmMapImageEl.classList.remove("hidden");
+    this.peekingLensRingEl.classList.remove("hidden");
+
+    this.dmMapImageEl.style.clipPath = `circle(${this.peekingRadius}px at ${pxX}px ${pxY}px)`;
+    this.peekingLensRingEl.style.left = `${pxX}px`;
+    this.peekingLensRingEl.style.top = `${pxY}px`;
+    this.peekingLensRingEl.style.width = `${this.peekingRadius * 2}px`;
+    this.peekingLensRingEl.style.height = `${this.peekingRadius * 2}px`;
+  }
+
+  hidePeekingLens() {
+    if (this.peekingLensRingEl) {
+      this.peekingLensRingEl.classList.add("hidden");
+    }
+    if (this.dmMapImageEl && !this.isFullDmMapVisible) {
+      this.dmMapImageEl.classList.add("hidden");
+    }
+  }
+
+  setFullDmMapVisible(visible) {
+    this.isFullDmMapVisible = visible;
+    if (!this.dmMapImageEl) return;
+    if (visible) {
+      this.dmMapImageEl.classList.remove("hidden");
+      this.dmMapImageEl.classList.add("full-dm-visible");
+      this.dmMapImageEl.style.clipPath = "none";
+      if (this.peekingLensRingEl) this.peekingLensRingEl.classList.add("hidden");
+    } else {
+      this.dmMapImageEl.classList.remove("full-dm-visible");
+      if (!this.isPeekingLensActive) {
+        this.dmMapImageEl.classList.add("hidden");
+      }
+    }
+  }
+
+  setDmMapSource(src) {
+    if (this.dmMapImageEl && src) {
+      this.dmMapImageEl.src = src;
+    }
+  }
+
   // --- Herramienta de Camino / Regla Multi-etapa ---
   setSavedRoute(routeData) {
     this.savedRoute = routeData;
@@ -723,11 +926,19 @@ export class MapViewer {
     if (this.measureBadgeEl) {
       this.measureBadgeEl.style.left = `${(snapped.x / 2816) * 100}%`;
       this.measureBadgeEl.style.top = `${(snapped.y / 2048) * 100}%`;
-      this.measureBadgeEl.innerHTML = `
-        <span class="measure-hexes">Hex <strong>${snapped.hexId}</strong></span>
-        <span class="measure-sep">•</span>
-        <span class="measure-prompt">Clic para iniciar camino</span>
-      `;
+      if (this.mode === "paint_faction") {
+        this.measureBadgeEl.innerHTML = `
+          <span class="measure-hexes">Hex <strong>${snapped.hexId}</strong></span>
+          <span class="measure-sep">•</span>
+          <span class="measure-prompt">Clic para asignar / retirar</span>
+        `;
+      } else {
+        this.measureBadgeEl.innerHTML = `
+          <span class="measure-hexes">Hex <strong>${snapped.hexId}</strong></span>
+          <span class="measure-sep">•</span>
+          <span class="measure-prompt">Clic para iniciar camino</span>
+        `;
+      }
       this.measureBadgeEl.classList.remove("hidden");
     }
   }
@@ -1051,7 +1262,7 @@ export class MapViewer {
 
       const typeInfo = getMarkerType(marker.icon);
       const pinEl = document.createElement("div");
-      pinEl.className = `map-marker-pin ${marker.resolved ? "resolved" : ""}`;
+      pinEl.className = `map-marker-pin ${marker.resolved ? "resolved" : ""} ${marker.isSecret ? "marker-is-secret" : ""}`;
       pinEl.dataset.id = marker.id;
       pinEl.style.left = `${marker.x}%`;
       pinEl.style.top = `${marker.y}%`;
@@ -1072,6 +1283,7 @@ export class MapViewer {
             </div>
             ${marker.day ? `<span class="pin-popup-day">${escapeHtml(marker.day)}</span>` : ""}
           </div>
+          ${marker.isSecret ? `<div class="secret-badge-tag mb-1">👁️ Marcador Secreto DM</div>` : ""}
           ${hasNotes ? `<div class="pin-popup-notes">${escapeHtml(marker.notes)}</div>` : ""}
           ${marker.resolved ? `<div class="pin-popup-status">✓ Resuelto / Superado</div>` : ""}
           <div class="pin-popup-arrow"></div>
@@ -1085,6 +1297,7 @@ export class MapViewer {
           </div>
         </div>
         ${marker.resolved ? '<span class="pin-check">✓</span>' : ""}
+        ${marker.isSecret ? '<span class="pin-secret-badge">👁️</span>' : ""}
         ${popupHtml}
       `;
 

@@ -19,9 +19,15 @@ Herramienta web interactiva para exploración y navegación hexagonal en la pen�
   - Registro de día del juego, notas y estado (resuelto/pendiente).
   - Filtros rápidos por categoría y barra lateral deslizable.
 - 💾 **Almacenamiento y Respaldos**:
-  - Guardado automático en `localStorage`.
-  - Exportación e importación de copias de seguridad en formato JSON.
+  - Guardado automático en `localStorage` e `IndexedDB`.
+  - Exportación e importación de copias de seguridad en formato JSON (versión 4 con facciones y ajustes).
   - Preparado para sincronización en tiempo real con Firebase Firestore.
+- 👑 **Visión de Dungeon Master (Demo & Modo Seguro)**:
+  - **Acceso Protegido por PIN**: Candado sutil `🔒` o atajo `Ctrl + Shift + D` con hash seguro SHA-256 para evitar spoilers a jugadores.
+  - **Lupa "Peeking" Dinámica**: Inspección circular interactiva que revela el mapa del DM en tiempo real según la posición del cursor.
+  - **Delimitación de Facciones y Disputas**: Coloreado de hexágonos con clic individual, paleta personalizable y patrón rayado bicolor para territorios en conflicto.
+  - **Marcadores Secretos**: Pines exclusivos del DM ocultos totalmente en la vista pública de jugadores.
+  - **Selector de Mapa DM**: Conmutación entre mapa de jugadores y DM, con soporte para subir imágenes personalizadas a `IndexedDB`.
 
 ## Ejecución Local
 

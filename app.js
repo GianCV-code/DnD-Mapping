@@ -13,7 +13,21 @@ import {
   clearRoute,
   subscribeRoute,
   exportBackup,
-  importBackup
+  importBackup,
+  hasDmPin,
+  setDmPin,
+  verifyDmPin,
+  getFactions,
+  saveFaction,
+  deleteFaction,
+  subscribeFactions,
+  getHexFactions,
+  toggleHexFaction,
+  subscribeHexFactions,
+  getDmMapSettings,
+  saveDmMapSettings,
+  getCustomDmMapImage,
+  saveCustomDmMapImage
 } from "./storage.js";
 import { MapViewer } from "./map-viewer.js";
 
@@ -25,10 +39,20 @@ function initApp() {
   let activeAddIcon = "camp";
   let pendingDeleteId = null;
 
+  // Estado de Visión de DM
+  let isDmUnlocked = false;
+  let isPeekingActive = false;
+  let isFullDmMapActive = false;
+  let isPaintingFactions = false;
+  let activeFactionId = null;
+
   // Elementos DOM Principales
   const viewportEl = document.getElementById("map-viewport");
   const mapContainerEl = document.getElementById("map-container");
   const mapImageEl = document.getElementById("map-image");
+  const dmMapImageEl = document.getElementById("dm-map-image");
+  const peekingLensRingEl = document.getElementById("peeking-lens-ring");
+  const factionsSvgEl = document.getElementById("factions-svg");
   const markersLayerEl = document.getElementById("markers-layer");
   const partyLayerEl = document.getElementById("party-layer");
   const routeSvgEl = document.getElementById("route-svg");
@@ -43,6 +67,43 @@ function initApp() {
   const btnMeasure = document.getElementById("btn-measure");
   const btnLocateParty = document.getElementById("btn-locate-party");
   let pendingMoveMarkerId = null;
+
+  // Acceso y Barra de DM
+  const btnDmLock = document.getElementById("btn-dm-lock");
+  const dmToolbar = document.getElementById("dm-toolbar");
+  const btnDmLens = document.getElementById("btn-dm-lens");
+  const btnDmFullMap = document.getElementById("btn-dm-full-map");
+  const btnDmFactionsToggle = document.getElementById("btn-dm-factions-toggle");
+  const btnDmOpenMapSettings = document.getElementById("btn-dm-open-map-settings");
+  const btnDmLockout = document.getElementById("btn-dm-lockout");
+  const dmActiveMapName = document.getElementById("dm-active-map-name");
+  const dmFactionsSubpanel = document.getElementById("dm-factions-subpanel");
+  const dmFactionsPalette = document.getElementById("dm-factions-palette");
+  const btnAddFaction = document.getElementById("btn-add-faction");
+
+  // Modales de DM
+  const dmPinModal = document.getElementById("dm-pin-modal");
+  const dmPinModalTitle = document.getElementById("dm-pin-modal-title");
+  const dmPinModalDesc = document.getElementById("dm-pin-modal-desc");
+  const inputDmPin = document.getElementById("input-dm-pin");
+  const dmPinError = document.getElementById("dm-pin-error");
+  const btnDmPinClose = document.getElementById("btn-dm-pin-close");
+  const btnDmPinCancel = document.getElementById("btn-dm-pin-cancel");
+  const btnDmPinSubmit = document.getElementById("btn-dm-pin-submit");
+
+  const dmMapModal = document.getElementById("dm-map-modal");
+  const btnDmMapClose = document.getElementById("btn-dm-map-close");
+  const btnDmMapCancel = document.getElementById("btn-dm-map-cancel");
+  const btnDmMapSave = document.getElementById("btn-dm-map-save");
+  const inputDmMapFile = document.getElementById("input-dm-map-file");
+
+  const factionModal = document.getElementById("faction-modal");
+  const inputFactionName = document.getElementById("input-faction-name");
+  const inputFactionColor = document.getElementById("input-faction-color");
+  const factionColorHex = document.getElementById("faction-color-hex");
+  const btnFactionModalClose = document.getElementById("btn-faction-modal-close");
+  const btnFactionCancel = document.getElementById("btn-faction-cancel");
+  const btnFactionSave = document.getElementById("btn-faction-save");
 
   // Barra de Camino / Regla
   const routeControlBar = document.getElementById("route-control-bar");
@@ -76,6 +137,8 @@ function initApp() {
   const inputTitle = document.getElementById("marker-title");
   const inputDay = document.getElementById("marker-day");
   const checkboxResolved = document.getElementById("marker-resolved");
+  const formGroupSecret = document.getElementById("form-group-secret");
+  const markerSecret = document.getElementById("marker-secret");
   const inputNotes = document.getElementById("marker-notes");
   const btnDeleteMarker = document.getElementById("btn-delete-marker");
   const btnMoveMarker = document.getElementById("btn-move-marker");
@@ -114,6 +177,9 @@ function initApp() {
     viewportEl,
     mapContainerEl,
     mapImageEl,
+    dmMapImageEl,
+    peekingLensRingEl,
+    factionsSvgEl,
     markersLayerEl,
     partyLayerEl,
     routeSvgEl,
@@ -125,6 +191,11 @@ function initApp() {
     },
     onMarkerMove: (markerId, finalX, finalY, hexId) => {
       saveMarker({ id: markerId, x: finalX, y: finalY });
+    },
+    onHexClick: (hexId, snap) => {
+      if (isDmUnlocked && isPaintingFactions && activeFactionId) {
+        toggleHexFaction(hexId, activeFactionId);
+      }
     },
     onMapClick: (percentX, percentY) => {
       const pxX = (percentX / 100) * 2816;
@@ -406,17 +477,19 @@ function initApp() {
 
     const allPill = document.createElement("button");
     allPill.className = `filter-pill ${currentFilterCategory === "all" ? "active" : ""}`;
-    allPill.innerHTML = `<span>Todos</span> <span class="badge-count">${markers.length}</span>`;
+    const visibleMarkers = getMarkers().filter(m => isDmUnlocked || !m.isSecret);
+    const count = visibleMarkers.length;
+    allPill.innerHTML = `<span>Todos</span> <span class="badge-count">${count}</span>`;
     allPill.addEventListener("click", () => {
       currentFilterCategory = "all";
       renderFilterPills();
-      mapViewer.renderMarkers(getMarkers(), currentFilterCategory, hideResolved);
+      mapViewer.renderMarkers(getMarkers().filter(m => isDmUnlocked || !m.isSecret), currentFilterCategory, hideResolved);
       renderSidebarList();
     });
     filterPillsContainer.appendChild(allPill);
 
     Object.values(MARKER_TYPES).forEach((type) => {
-      const count = markers.filter(m => m.icon === type.id).length;
+      const count = visibleMarkers.filter(m => m.icon === type.id).length;
       const pill = document.createElement("button");
       pill.className = `filter-pill ${currentFilterCategory === type.id ? "active" : ""}`;
       pill.style.setProperty("--pill-bg", type.bgColor);
@@ -425,7 +498,7 @@ function initApp() {
       pill.addEventListener("click", () => {
         currentFilterCategory = type.id;
         renderFilterPills();
-        mapViewer.renderMarkers(getMarkers(), currentFilterCategory, hideResolved);
+        mapViewer.renderMarkers(getMarkers().filter(m => isDmUnlocked || !m.isSecret), currentFilterCategory, hideResolved);
         renderSidebarList();
       });
       filterPillsContainer.appendChild(pill);
@@ -433,15 +506,17 @@ function initApp() {
   }
 
   function updateUIWithMarkers(markers) {
-    sidebarCounter.textContent = markers.length;
-    totalMarkersCount.textContent = `${markers.length} descubrimientos`;
+    const visibleMarkers = (markers || []).filter(m => isDmUnlocked || !m.isSecret);
+    sidebarCounter.textContent = visibleMarkers.length;
+    totalMarkersCount.textContent = `${visibleMarkers.length} descubrimientos`;
     renderFilterPills();
-    mapViewer.renderMarkers(markers, currentFilterCategory, hideResolved);
+    mapViewer.renderMarkers(visibleMarkers, currentFilterCategory, hideResolved);
     renderSidebarList();
   }
 
   function renderSidebarList() {
-    const markers = getMarkers();
+    const allMarkers = getMarkers();
+    const markers = allMarkers.filter(m => isDmUnlocked || !m.isSecret);
     const savedRoute = getRoute();
     sidebarMarkersList.innerHTML = "";
 
@@ -521,6 +596,7 @@ function initApp() {
           </div>
           <div class="card-meta-row">
             ${m.day ? `<span class="card-badge-day">${escapeHtml(m.day)}</span>` : ""}
+            ${m.isSecret ? `<span class="secret-badge-tag">👁️ Secreto</span>` : ""}
             <span class="card-status-pill ${m.resolved ? "resolved" : ""}">${m.resolved ? "Resuelto" : "Activo"}</span>
           </div>
         </div>
@@ -552,6 +628,7 @@ function initApp() {
     inputDay.value = "";
     inputNotes.value = "";
     checkboxResolved.checked = false;
+    if (markerSecret) markerSecret.checked = false;
     btnDeleteMarker.classList.add("hidden");
     if (btnMoveMarker) btnMoveMarker.classList.add("hidden");
 
@@ -569,6 +646,7 @@ function initApp() {
     inputDay.value = marker.day || "";
     inputNotes.value = marker.notes || "";
     checkboxResolved.checked = !!marker.resolved;
+    if (markerSecret) markerSecret.checked = !!marker.isSecret;
     btnDeleteMarker.classList.remove("hidden");
     if (btnMoveMarker) btnMoveMarker.classList.remove("hidden");
 
@@ -606,7 +684,8 @@ function initApp() {
       title: title,
       day: inputDay.value.trim(),
       notes: inputNotes.value.trim(),
-      resolved: checkboxResolved.checked
+      resolved: checkboxResolved.checked,
+      isSecret: markerSecret ? Boolean(markerSecret.checked) : false
     };
 
     saveMarker(markerData);
@@ -712,6 +791,312 @@ function initApp() {
       alert("Error al importar el archivo: " + err.message);
     }
     inputImportFile.value = "";
+  });
+
+  // ==========================================================================
+  // Suite de Visión de DM: PIN, Lupa Peeking, Facciones y Mapa
+  // ==========================================================================
+
+  // Inicializar fuente del mapa de DM (IndexedDB o archivo predeterminado)
+  async function initDmMapSource() {
+    const settings = getDmMapSettings();
+    if (settings.isCustom) {
+      const customUrl = await getCustomDmMapImage();
+      if (customUrl) {
+        mapViewer.setDmMapSource(customUrl);
+        if (dmActiveMapName) dmActiveMapName.textContent = "Mapa: Personalizado";
+        return;
+      }
+    }
+    const defaultUrl = settings.sourceUrl || "MAPS - Chult 2.0 DM.png";
+    mapViewer.setDmMapSource(defaultUrl);
+    if (dmActiveMapName) dmActiveMapName.textContent = "Mapa: Chult DM";
+  }
+  initDmMapSource();
+
+  // Suscribirse a cambios en facciones y territorios
+  subscribeFactions((factions) => {
+    if (isDmUnlocked) {
+      renderFactionsPalette();
+      mapViewer.renderFactions(getHexFactions(), factions, true);
+    }
+  });
+
+  subscribeHexFactions((hexFactions) => {
+    if (isDmUnlocked) {
+      mapViewer.renderFactions(hexFactions, getFactions(), true);
+    }
+  });
+
+  // --- Manejo del PIN y Desbloqueo de Sesión de DM ---
+  function openDmPinModal() {
+    const hasPin = hasDmPin();
+    dmPinModalTitle.textContent = hasPin ? "Acceso de DM" : "Configurar PIN de DM";
+    dmPinModalDesc.textContent = hasPin
+      ? "Ingresa tu PIN de seguridad para acceder a la visión de DM:"
+      : "Crea un PIN numérico de 4 a 6 dígitos para proteger tu visión de DM contra miradas de jugadores:";
+    btnDmPinSubmit.textContent = hasPin ? "Desbloquear" : "Guardar PIN y Entrar";
+    inputDmPin.value = "";
+    dmPinError.classList.add("hidden");
+    dmPinModal.classList.remove("hidden");
+    setTimeout(() => inputDmPin.focus(), 100);
+  }
+
+  function closeDmPinModal() {
+    dmPinModal.classList.add("hidden");
+    inputDmPin.value = "";
+    dmPinError.classList.add("hidden");
+  }
+
+  btnDmLock.addEventListener("click", () => {
+    if (isDmUnlocked) {
+      // Si ya está desbloqueado, alternar visibilidad de la barra o confirmar bloqueo
+      dmToolbar.classList.toggle("hidden");
+    } else {
+      openDmPinModal();
+    }
+  });
+
+  btnDmPinClose.addEventListener("click", closeDmPinModal);
+  btnDmPinCancel.addEventListener("click", closeDmPinModal);
+
+  async function handlePinSubmit() {
+    const pin = inputDmPin.value.trim();
+    if (!pin || pin.length < 4) {
+      dmPinError.textContent = "El PIN debe tener al menos 4 caracteres.";
+      dmPinError.classList.remove("hidden");
+      return;
+    }
+
+    if (!hasDmPin()) {
+      try {
+        await setDmPin(pin);
+        closeDmPinModal();
+        unlockDmMode();
+      } catch (err) {
+        dmPinError.textContent = err.message;
+        dmPinError.classList.remove("hidden");
+      }
+    } else {
+      const isValid = await verifyDmPin(pin);
+      if (isValid) {
+        closeDmPinModal();
+        unlockDmMode();
+      } else {
+        dmPinError.textContent = "PIN incorrecto. Inténtalo de nuevo.";
+        dmPinError.classList.remove("hidden");
+        inputDmPin.value = "";
+        inputDmPin.focus();
+      }
+    }
+  }
+
+  btnDmPinSubmit.addEventListener("click", handlePinSubmit);
+  inputDmPin.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") handlePinSubmit();
+    if (e.key === "Escape") closeDmPinModal();
+  });
+
+  // Atajo de teclado discreto: Ctrl + Shift + D
+  window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey && e.shiftKey && (e.key === "D" || e.key === "d")) {
+      e.preventDefault();
+      if (!isDmUnlocked) {
+        openDmPinModal();
+      } else {
+        lockDmMode();
+      }
+    }
+  });
+
+  function unlockDmMode() {
+    isDmUnlocked = true;
+    btnDmLock.classList.add("is-unlocked");
+    btnDmLock.innerHTML = "👑";
+    btnDmLock.title = "Dungeon Master (Sesión Abierta)";
+    dmToolbar.classList.remove("hidden");
+    if (formGroupSecret) formGroupSecret.classList.remove("hidden");
+
+    // Actualizar marcadores para mostrar los secretos
+    updateUIWithMarkers(getMarkers());
+
+    // Actualizar capa de facciones
+    mapViewer.renderFactions(getHexFactions(), getFactions(), true);
+    renderFactionsPalette();
+  }
+
+  function lockDmMode() {
+    isDmUnlocked = false;
+    isPeekingActive = false;
+    isFullDmMapActive = false;
+    isPaintingFactions = false;
+
+    mapViewer.setPeekingLensActive(false);
+    mapViewer.setFullDmMapVisible(false);
+    mapViewer.setMode("explore");
+
+    btnDmLens.classList.remove("active");
+    btnDmFullMap.classList.remove("active");
+    btnDmFactionsToggle.classList.remove("active");
+    dmFactionsSubpanel.classList.add("hidden");
+
+    btnDmLock.classList.remove("is-unlocked");
+    btnDmLock.innerHTML = "🔒";
+    btnDmLock.title = "Acceso de DM";
+    dmToolbar.classList.add("hidden");
+    if (formGroupSecret) formGroupSecret.classList.add("hidden");
+
+    // Filtrar marcadores (los secretos desaparecen del DOM)
+    updateUIWithMarkers(getMarkers());
+
+    // Limpiar capa de facciones de la pantalla
+    mapViewer.renderFactions({}, [], false);
+  }
+
+  btnDmLockout.addEventListener("click", () => {
+    lockDmMode();
+  });
+
+  // --- Botón de Lupa Peeking ---
+  btnDmLens.addEventListener("click", () => {
+    if (!isDmUnlocked) return;
+    isPeekingActive = !isPeekingActive;
+    if (isPeekingActive) {
+      isFullDmMapActive = false;
+      mapViewer.setFullDmMapVisible(false);
+      btnDmFullMap.classList.remove("active");
+    }
+    mapViewer.setPeekingLensActive(isPeekingActive);
+    btnDmLens.classList.toggle("active", isPeekingActive);
+  });
+
+  // --- Botón de Mapa DM Completo ---
+  btnDmFullMap.addEventListener("click", () => {
+    if (!isDmUnlocked) return;
+    isFullDmMapActive = !isFullDmMapActive;
+    if (isFullDmMapActive) {
+      isPeekingActive = false;
+      mapViewer.setPeekingLensActive(false);
+      btnDmLens.classList.remove("active");
+    }
+    mapViewer.setFullDmMapVisible(isFullDmMapActive);
+    btnDmFullMap.classList.toggle("active", isFullDmMapActive);
+  });
+
+  // --- Herramienta de Delimitación de Facciones ---
+  btnDmFactionsToggle.addEventListener("click", () => {
+    if (!isDmUnlocked) return;
+    isPaintingFactions = !isPaintingFactions;
+    btnDmFactionsToggle.classList.toggle("active", isPaintingFactions);
+    dmFactionsSubpanel.classList.toggle("hidden", !isPaintingFactions);
+
+    if (isPaintingFactions) {
+      mapViewer.setMode("paint_faction");
+      const factions = getFactions();
+      if (!activeFactionId && factions.length > 0) {
+        activeFactionId = factions[0].id;
+      }
+      renderFactionsPalette();
+    } else {
+      setExploreMode();
+    }
+  });
+
+  function renderFactionsPalette() {
+    if (!dmFactionsPalette) return;
+    dmFactionsPalette.innerHTML = "";
+    const factions = getFactions();
+
+    if (factions.length === 0) {
+      dmFactionsPalette.innerHTML = `<span class="text-xs text-slate-400">Sin facciones creadas. Haz clic en '+ Nueva Facción'.</span>`;
+      return;
+    }
+
+    if (!activeFactionId || !factions.some(f => f.id === activeFactionId)) {
+      activeFactionId = factions[0].id;
+    }
+
+    factions.forEach((fac) => {
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = `faction-pill ${fac.id === activeFactionId ? "active" : ""}`;
+      pill.style.setProperty("--fac-color", fac.color);
+      pill.innerHTML = `
+        <span class="faction-pill-dot" style="background-color: ${fac.color};"></span>
+        <span>${escapeHtml(fac.name)}</span>
+      `;
+      pill.addEventListener("click", () => {
+        activeFactionId = fac.id;
+        renderFactionsPalette();
+      });
+      dmFactionsPalette.appendChild(pill);
+    });
+  }
+
+  btnAddFaction.addEventListener("click", () => {
+    inputFactionName.value = "";
+    inputFactionColor.value = "#ef4444";
+    factionColorHex.textContent = "#ef4444";
+    factionModal.classList.remove("hidden");
+    inputFactionName.focus();
+  });
+
+  btnFactionModalClose.addEventListener("click", () => factionModal.classList.add("hidden"));
+  btnFactionCancel.addEventListener("click", () => factionModal.classList.add("hidden"));
+
+  inputFactionColor.addEventListener("input", (e) => {
+    factionColorHex.textContent = e.target.value;
+  });
+
+  btnFactionSave.addEventListener("click", () => {
+    const name = inputFactionName.value.trim();
+    if (!name) {
+      alert("Por favor escribe el nombre de la facción.");
+      return;
+    }
+    const newFaction = {
+      name,
+      color: inputFactionColor.value
+    };
+    saveFaction(newFaction);
+    activeFactionId = newFaction.id;
+    factionModal.classList.add("hidden");
+    renderFactionsPalette();
+  });
+
+  // --- Modal de Configurar Imagen del Mapa DM ---
+  btnDmOpenMapSettings.addEventListener("click", () => {
+    if (!isDmUnlocked) return;
+    dmMapModal.classList.remove("hidden");
+  });
+
+  btnDmMapClose.addEventListener("click", () => dmMapModal.classList.add("hidden"));
+  btnDmMapCancel.addEventListener("click", () => dmMapModal.classList.add("hidden"));
+
+  btnDmMapSave.addEventListener("click", async () => {
+    const choice = document.querySelector('input[name="dm-map-choice"]:checked')?.value || "default";
+    if (choice === "custom") {
+      const file = inputDmMapFile.files[0];
+      if (!file) {
+        alert("Por favor selecciona un archivo de imagen desde tu equipo.");
+        return;
+      }
+      try {
+        await saveCustomDmMapImage(file);
+        saveDmMapSettings({ sourceUrl: "", isCustom: true });
+        const url = URL.createObjectURL(file);
+        mapViewer.setDmMapSource(url);
+        if (dmActiveMapName) dmActiveMapName.textContent = "Mapa: Personalizado";
+        dmMapModal.classList.add("hidden");
+      } catch (err) {
+        alert("Error guardando la imagen: " + err.message);
+      }
+    } else {
+      saveDmMapSettings({ sourceUrl: "MAPS - Chult 2.0 DM.png", isCustom: false });
+      mapViewer.setDmMapSource("MAPS - Chult 2.0 DM.png");
+      if (dmActiveMapName) dmActiveMapName.textContent = "Mapa: Chult DM";
+      dmMapModal.classList.add("hidden");
+    }
   });
 
   // ==========================================================================
