@@ -25,6 +25,12 @@
 
       <!-- Indicador de Modo y Botones Principales -->
       <div class="nav-actions">
+        <!-- Indicador de Sincronización en Tiempo Real con Firebase -->
+        <div id="sync-status-pill" class="status-pill sync-connecting" title="Conectando a Firebase Cloud Firestore...">
+          <span class="status-dot"></span>
+          <span id="sync-text">Conectando...</span>
+        </div>
+
         <div id="mode-status-pill" class="status-pill mode-explore">
           <span class="status-dot"></span>
           <span id="mode-text">Modo: Explorar</span>
@@ -50,6 +56,11 @@
           <span class="btn-label">Bitácora</span>
           <span id="sidebar-counter" class="badge-count">0</span>
         </button>
+
+        <a href="demo-anchors.html" class="btn btn-secondary" title="Demostración de 3 puntos de anclaje por hexágono" style="text-decoration: none;">
+          <span class="btn-icon">🎯</span>
+          <span class="btn-label">Demo 3 Anclajes</span>
+        </a>
 
         <button id="btn-open-backup" class="btn btn-icon-only" title="Copia de seguridad y configuración">
           ⚙️
