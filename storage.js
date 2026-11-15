@@ -100,6 +100,14 @@ try {
     console.warn("Aviso Firebase Firestore (usando respaldo local):", error.message);
     updateSyncStatus("offline");
   });
+
+  // Timeout de seguridad: si Firestore tarda más de 3 segundos (por lentitud, adblocker o red),
+  // pasar automáticamente a 'offline' (Modo Local) para que la interfaz nunca se quede en 'Conectando...'
+  setTimeout(() => {
+    if (syncStatus === "connecting") {
+      updateSyncStatus("offline");
+    }
+  }, 3000);
 } catch (err) {
   console.warn("Aviso inicialización Firebase (usando respaldo local):", err);
   updateSyncStatus("offline");
@@ -147,7 +155,6 @@ function updateSyncStatus(status) {
     try { cb(syncStatus); } catch (e) { console.error(e); }
   });
 }
->>>>>>> origin/main
 
 // --- Marcadores ---
 export function getMarkers() {
@@ -366,22 +373,32 @@ export async function verifyDmPin(pin) {
 }
 
 // --- Facciones de Campaña ---
-const DEFAULT_FACTIONS = [
-  { id: "fac_batiri", name: "Goblins Batiri", color: "#ef4444" },
-  { id: "fac_flaming_fist", name: "Puño Llameante", color: "#3b82f6" },
-  { id: "fac_undead", name: "Tierras No-Muertas", color: "#8b5cf6" },
-  { id: "fac_grung", name: "Grungs (Dungrunglung)", color: "#10b981" },
-  { id: "fac_yuanti", name: "Yuan-ti (Omu)", color: "#f59e0b" },
-  { id: "fac_aarakocra", name: "Aarakocra (Kir Sabal)", color: "#06b6d4" }
-];
+const DEFAULT_FACTIONS = [];
+const LEGACY_DEFAULT_FACTION_IDS = new Set([
+  "fac_batiri", "fac_flaming_fist", "fac_undead", "fac_grung", "fac_yuanti", "fac_aarakocra"
+]);
 
 export function getFactions() {
   if (factionsCache !== null) return factionsCache;
   try {
     const raw = localStorage.getItem(FACTIONS_KEY);
-    factionsCache = raw ? JSON.parse(raw) : DEFAULT_FACTIONS;
+    if (!raw) {
+      factionsCache = [];
+      return factionsCache;
+    }
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      // Filtrar las facciones predeterminadas de ejemplo si aún residen en el localStorage
+      const cleaned = parsed.filter(f => !LEGACY_DEFAULT_FACTION_IDS.has(f.id));
+      if (cleaned.length !== parsed.length) {
+        localStorage.setItem(FACTIONS_KEY, JSON.stringify(cleaned));
+      }
+      factionsCache = cleaned;
+    } else {
+      factionsCache = [];
+    }
   } catch (err) {
-    factionsCache = [...DEFAULT_FACTIONS];
+    factionsCache = [];
   }
   return factionsCache;
 }
@@ -459,7 +476,29 @@ export function getHexFactions() {
   if (hexFactionsCache !== null) return hexFactionsCache;
   try {
     const raw = localStorage.getItem(HEX_FACTIONS_KEY);
-    hexFactionsCache = raw ? JSON.parse(raw) : {};
+    if (!raw) {
+      hexFactionsCache = {};
+      return hexFactionsCache;
+    }
+    const map = JSON.parse(raw);
+    let changed = false;
+    for (const hexId in map) {
+      if (Array.isArray(map[hexId])) {
+        const filtered = map[hexId].filter(id => !LEGACY_DEFAULT_FACTION_IDS.has(id));
+        if (filtered.length !== map[hexId].length) {
+          changed = true;
+          if (filtered.length > 0) {
+            map[hexId] = filtered;
+          } else {
+            delete map[hexId];
+          }
+        }
+      }
+    }
+    if (changed) {
+      localStorage.setItem(HEX_FACTIONS_KEY, JSON.stringify(map));
+    }
+    hexFactionsCache = map;
   } catch (err) {
     hexFactionsCache = {};
   }
@@ -581,9 +620,9 @@ export async function clearCustomDmMapImage() {
 export function getDmMapSettings() {
   try {
     const raw = localStorage.getItem(DM_MAP_SETTINGS_KEY);
-    return raw ? JSON.parse(raw) : { sourceUrl: "MAPS - Chult 2.0 DM.png", isCustom: false };
+    return raw ? JSON.parse(raw) : { sourceUrl: "Chult 2.0 - DM.png", isCustom: false };
   } catch (err) {
-    return { sourceUrl: "MAPS - Chult 2.0 DM.png", isCustom: false };
+    return { sourceUrl: "Chult 2.0 - DM.png", isCustom: false };
   }
 }
 

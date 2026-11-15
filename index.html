@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   
-  <link rel="stylesheet" href="styles.css?v=2.2">
+  <link rel="stylesheet" href="styles.css?v=2.8">
 </head>
 <body>
   <!-- Contenedor Principal de la Aplicación -->
@@ -56,11 +56,6 @@
           <span class="btn-label">Bitácora</span>
           <span id="sidebar-counter" class="badge-count">0</span>
         </button>
-
-        <a href="demo-anchors.html" class="btn btn-secondary" title="Demostración de 3 puntos de anclaje por hexágono" style="text-decoration: none;">
-          <span class="btn-icon">🎯</span>
-          <span class="btn-label">Demo 3 Anclajes</span>
-        </a>
 
         <button id="btn-open-backup" class="btn btn-icon-only" title="Copia de seguridad y configuración">
           ⚙️
@@ -160,7 +155,7 @@
     <main id="map-viewport" class="map-viewport cursor-grab">
       <div id="map-container" class="map-container">
         <img id="map-image" src="MAPS - Chult 2.0 PC - Numerado.png" alt="Mapa de Chult Numerado" draggable="false">
-        <img id="dm-map-image" class="dm-map-image hidden" src="MAPS - Chult 2.0 DM.png" alt="Mapa de Chult DM" draggable="false">
+        <img id="dm-map-image" class="dm-map-image hidden" src="Chult 2.0 - DM.png" alt="Mapa de Chult DM" draggable="false">
         <div id="peeking-lens-ring" class="peeking-lens-ring hidden"></div>
         <svg id="factions-svg" class="factions-svg" viewBox="0 0 2816 2048"></svg>
         <svg id="route-svg" class="route-svg" viewBox="0 0 2816 2048" fill="none"></svg>
@@ -450,7 +445,7 @@
               <input type="radio" name="dm-map-choice" value="default" checked>
               <div class="option-content">
                 <strong>Archivo local predeterminado</strong>
-                <span class="option-sub"><code>MAPS - Chult 2.0 DM.png</code> en la carpeta del proyecto.</span>
+                <span class="option-sub"><code>Chult 2.0 - DM.png</code> en la carpeta del proyecto.</span>
               </div>
             </label>
 
@@ -477,32 +472,47 @@
         <div class="modal-header">
           <div class="modal-header-icon-title">
             <span class="modal-header-icon">⚔️</span>
-            <h3 class="modal-title">Nueva Facción</h3>
+            <h3 id="faction-modal-title" class="modal-title">Nueva Facción</h3>
           </div>
           <button id="btn-faction-modal-close" class="btn-close-subtle">✕</button>
         </div>
         <div class="modal-body">
+          <input type="hidden" id="input-faction-id">
           <div class="form-group">
             <label for="input-faction-name" class="form-label">Nombre de la Facción:</label>
             <input type="text" id="input-faction-name" class="form-input" placeholder="ej. Goblins Batiri, Yuan-ti..." autocomplete="off">
           </div>
           <div class="form-group">
-            <label for="input-faction-color" class="form-label">Color del Territorio:</label>
-            <div class="color-picker-row">
-              <input type="color" id="input-faction-color" class="form-color-picker" value="#ef4444">
-              <span id="faction-color-hex" class="color-hex-tag font-mono">#ef4444</span>
+            <div class="color-picker-label-row">
+              <label for="input-faction-color" class="form-label mb-0">Color del Territorio:</label>
+              <span class="color-picker-hint">25 tonos vivos de alto contraste</span>
+            </div>
+
+            <!-- Paleta de 25 colores de alto contraste -->
+            <div id="faction-preset-colors" class="faction-preset-colors"></div>
+
+            <!-- Selector personalizado -->
+            <div class="color-picker-custom-row">
+              <span class="custom-color-label">O elige cualquier color:</span>
+              <div class="color-picker-row">
+                <input type="color" id="input-faction-color" class="form-color-picker" value="#ef4444">
+                <span id="faction-color-hex" class="color-hex-tag font-mono">#ef4444</span>
+              </div>
             </div>
           </div>
         </div>
-        <div class="modal-footer">
-          <button id="btn-faction-cancel" class="btn btn-secondary">Cancelar</button>
-          <button id="btn-faction-save" class="btn btn-primary">Guardar Facción</button>
+        <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
+          <button type="button" id="btn-faction-delete" class="btn btn-danger hidden" title="Eliminar esta facción y limpiar sus territorios">Eliminar</button>
+          <div style="display: flex; gap: 8px; margin-left: auto;">
+            <button id="btn-faction-cancel" class="btn btn-secondary">Cancelar</button>
+            <button id="btn-faction-save" class="btn btn-primary">Guardar Facción</button>
+          </div>
         </div>
       </div>
     </div>
 
   </div>
 
-  <script type="module" src="app.js?v=2.2"></script>
+  <script type="module" src="app.js?v=2.8"></script>
 </body>
 </html>

@@ -473,17 +473,38 @@ html, body {
 
 /* Clases de Cluster Adaptativo para Marcadores */
 .cluster-size-duo .pin-badge {
-  width: 34px !important;
-  height: 29px !important;
+  width: 46px !important;
+  height: 40px !important;
 }
 .cluster-size-duo .pin-badge-inner {
-  inset: 1.5px !important;
+  inset: 2px !important;
 }
 .cluster-size-duo .pin-badge-inner svg {
-  width: 16px !important;
-  height: 16px !important;
+  width: 23px !important;
+  height: 23px !important;
+  stroke-width: 2.2px !important;
 }
 .cluster-size-duo .pin-check {
+  width: 16px !important;
+  height: 16px !important;
+  font-size: 9px !important;
+  bottom: -2px !important;
+  right: -2px !important;
+}
+
+.cluster-size-trio .pin-badge {
+  width: 38px !important;
+  height: 33px !important;
+}
+.cluster-size-trio .pin-badge-inner {
+  inset: 1.8px !important;
+}
+.cluster-size-trio .pin-badge-inner svg {
+  width: 19px !important;
+  height: 19px !important;
+  stroke-width: 2.3px !important;
+}
+.cluster-size-trio .pin-check {
   width: 14px !important;
   height: 14px !important;
   font-size: 8px !important;
@@ -491,43 +512,24 @@ html, body {
   right: -2px !important;
 }
 
-.cluster-size-trio .pin-badge {
-  width: 28px !important;
-  height: 24px !important;
-}
-.cluster-size-trio .pin-badge-inner {
-  inset: 1.5px !important;
-}
-.cluster-size-trio .pin-badge-inner svg {
-  width: 13px !important;
-  height: 13px !important;
-}
-.cluster-size-trio .pin-check {
-  width: 12px !important;
-  height: 12px !important;
-  font-size: 7px !important;
-  bottom: -2px !important;
-  right: -2px !important;
-}
-
-/* Insignia Hexagonal con Borde y Sello Sepia con Acento Botánico (~40% del hexágono: 58px x 50px) */
+/* Insignia Hexagonal con Borde y Sello Sepia con Acento Botánico (~48% del hexágono: 66px x 57px) */
 .pin-badge {
-  width: 58px;
-  height: 50px;
+  width: 66px;
+  height: 57px;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
-  background: #472c19;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.75));
+  background: #3e2210;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.8));
   transition: all var(--transition-fast);
 }
 
 .pin-badge-inner {
   position: absolute;
-  inset: 2.5px;
-  background: radial-gradient(circle at 40% 35%, #fbf5e8 0%, #ebe0c7 70%, #d8c3a0 100%);
+  inset: 3px;
+  background: radial-gradient(circle at 40% 35%, #fffdf7 0%, #f4ead5 65%, #dec9a9 100%);
   clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
   display: flex;
   align-items: center;
@@ -535,11 +537,19 @@ html, body {
 }
 
 .pin-badge-inner svg {
-  width: 25px;
-  height: 25px;
+  width: 32px;
+  height: 32px;
   stroke: var(--pin-color, #331d0f);
+  fill: none;
+  stroke-width: 2.2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  shape-rendering: geometricPrecision;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.75));
+}
+
+.pin-badge-inner svg [fill="currentColor"] {
   fill: var(--pin-color, #331d0f);
-  filter: drop-shadow(0 0.5px 0 rgba(255, 255, 255, 0.6));
 }
 
 .pin-emoji {
@@ -691,6 +701,18 @@ html, body {
   width: 100%;
   height: 100%;
   stroke: currentColor;
+  fill: none;
+  stroke-width: 2.2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  shape-rendering: geometricPrecision;
+}
+
+.botanical-svg-wrap svg [fill="currentColor"],
+.pin-popup-icon-wrap svg [fill="currentColor"],
+.category-card-icon svg [fill="currentColor"],
+.filter-pill-icon svg [fill="currentColor"],
+.card-icon svg [fill="currentColor"] {
   fill: currentColor;
 }
 
@@ -1261,71 +1283,73 @@ html, body {
 
 /* Clases de Cluster Adaptativo para la Ficha del Grupo */
 .cluster-size-duo .party-badge {
-  width: 34px !important;
-  height: 29px !important;
-  min-width: 34px !important;
-  min-height: 29px !important;
+  width: 46px !important;
+  height: 40px !important;
+  min-width: 46px !important;
+  min-height: 40px !important;
 }
 .cluster-size-duo .party-badge-inner {
-  inset: 1.5px !important;
+  inset: 2px !important;
 }
 .cluster-size-duo .party-badge-inner svg {
-  width: 16px !important;
-  height: 16px !important;
+  width: 23px !important;
+  height: 23px !important;
+  stroke-width: 2.2px !important;
 }
 .cluster-size-duo .party-pulse-ring {
-  width: 44px !important;
-  height: 44px !important;
+  width: 58px !important;
+  height: 58px !important;
 }
 .cluster-size-duo .party-tag {
-  font-size: 0.46rem !important;
+  font-size: 0.48rem !important;
   padding: 0px 4px !important;
   bottom: -5px !important;
 }
 
 .cluster-size-trio .party-badge {
-  width: 28px !important;
-  height: 24px !important;
-  min-width: 28px !important;
-  min-height: 24px !important;
+  width: 38px !important;
+  height: 33px !important;
+  min-width: 38px !important;
+  min-height: 33px !important;
 }
 .cluster-size-trio .party-badge-inner {
-  inset: 1.5px !important;
+  inset: 1.8px !important;
 }
 .cluster-size-trio .party-badge-inner svg {
-  width: 13px !important;
-  height: 13px !important;
+  width: 19px !important;
+  height: 19px !important;
+  stroke-width: 2.3px !important;
 }
 .cluster-size-trio .party-pulse-ring {
-  width: 36px !important;
-  height: 36px !important;
+  width: 48px !important;
+  height: 48px !important;
 }
 .cluster-size-trio .party-tag {
-  font-size: 0.4rem !important;
+  font-size: 0.42rem !important;
   padding: 0px 3px !important;
   bottom: -4px !important;
 }
 
 .party-badge {
-  width: 58px;
-  height: 50px;
-  min-width: 58px;
-  min-height: 50px;
+  width: 66px;
+  height: 57px;
+  min-width: 66px;
+  min-height: 57px;
   flex-shrink: 0;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
-  background: #472c19;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 12px rgba(163, 24, 51, 0.55));
+  background: #3e2210;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 14px rgba(163, 24, 51, 0.65));
   transition: all var(--transition-fast);
 }
 
 .party-badge-inner {
   position: absolute;
-  inset: 2.5px;
-  background: radial-gradient(circle at center, #fbf5e8 0%, #ebe0c7 75%, #d8c3a0 100%);
+  inset: 3px;
+  background: radial-gradient(circle at center, #fffdf7 0%, #f4ead5 70%, #dec9a9 100%);
   clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
   display: flex;
   align-items: center;
@@ -1333,11 +1357,20 @@ html, body {
 }
 
 .party-badge-inner svg {
-  width: 26px;
-  height: 26px;
+  width: 33px;
+  height: 33px;
   stroke: #a31833;
+  fill: none;
+  stroke-width: 2.2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  shape-rendering: geometricPrecision;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.75));
+}
+
+.party-badge-inner svg [fill="currentColor"],
+.party-badge-inner svg path[fill="currentColor"] {
   fill: #a31833;
-  filter: drop-shadow(0 0.5px 0 rgba(255, 255, 255, 0.6));
 }
 
 .party-emoji {
@@ -2285,15 +2318,15 @@ html, body {
   background: rgba(30, 41, 59, 0.85);
   border: 1.5px solid rgba(255, 255, 255, 0.12);
   border-radius: var(--radius-full);
-  padding: 4px 10px;
+  padding: 2px 4px 2px 10px;
   font-size: 0.78rem;
   color: var(--text-primary);
-  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
   transition: all var(--transition-fast);
+  user-select: none;
 }
 
 .faction-pill:hover {
@@ -2306,6 +2339,43 @@ html, body {
   border-color: #f59e0b;
   box-shadow: 0 0 10px rgba(245, 158, 11, 0.4);
   font-weight: 600;
+}
+
+.faction-pill-select {
+  background: transparent;
+  border: none;
+  padding: 3px 2px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.faction-pill-edit-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  color: #cbd5e1;
+  cursor: pointer;
+  padding: 0;
+  transition: all var(--transition-fast);
+  opacity: 0.75;
+}
+
+.faction-pill-edit-btn:hover {
+  background: rgba(245, 158, 11, 0.35);
+  border-color: #f59e0b;
+  color: #ffffff;
+  opacity: 1;
+  transform: scale(1.15);
 }
 
 .faction-pill-dot {
@@ -2435,7 +2505,79 @@ html, body {
   color: var(--text-secondary);
 }
 
-/* Color Picker Row */
+/* Color Picker Row & High-Contrast Presets */
+.color-picker-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+
+.color-picker-hint {
+  font-size: 0.72rem;
+  color: var(--text-muted, #94a3b8);
+}
+
+.faction-preset-colors {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  padding: 8px;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-md, 8px);
+  margin-bottom: 10px;
+}
+
+.preset-color-swatch {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  cursor: pointer;
+  position: relative;
+  transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.preset-color-swatch:hover {
+  transform: scale(1.15);
+  border-color: #ffffff;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+  z-index: 2;
+}
+
+.preset-color-swatch.active {
+  border-color: #ffffff;
+  transform: scale(1.08);
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.8), inset 0 0 4px rgba(0, 0, 0, 0.5);
+  z-index: 3;
+}
+
+.preset-color-swatch.active::after {
+  content: "✓";
+  font-size: 0.85rem;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 2px #000000;
+}
+
+.color-picker-custom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 4px;
+}
+
+.custom-color-label {
+  font-size: 0.78rem;
+  color: var(--text-secondary, #cbd5e1);
+}
+
 .color-picker-row {
   display: flex;
   align-items: center;

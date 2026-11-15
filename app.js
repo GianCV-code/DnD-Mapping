@@ -119,9 +119,13 @@ function initApp() {
   const inputDmMapFile = document.getElementById("input-dm-map-file");
 
   const factionModal = document.getElementById("faction-modal");
+  const factionModalTitle = document.getElementById("faction-modal-title");
+  const inputFactionId = document.getElementById("input-faction-id");
   const inputFactionName = document.getElementById("input-faction-name");
   const inputFactionColor = document.getElementById("input-faction-color");
   const factionColorHex = document.getElementById("faction-color-hex");
+  const factionPresetColorsContainer = document.getElementById("faction-preset-colors");
+  const btnFactionDelete = document.getElementById("btn-faction-delete");
   const btnFactionModalClose = document.getElementById("btn-faction-modal-close");
   const btnFactionCancel = document.getElementById("btn-faction-cancel");
   const btnFactionSave = document.getElementById("btn-faction-save");
@@ -829,7 +833,9 @@ function initApp() {
         return;
       }
     }
-    const defaultUrl = settings.sourceUrl || "MAPS - Chult 2.0 DM.png";
+    const defaultUrl = (settings.sourceUrl && settings.sourceUrl !== "MAPS - Chult 2.0 DM.png")
+      ? settings.sourceUrl
+      : "Chult 2.0 - DM.png";
     mapViewer.setDmMapSource(defaultUrl);
     if (dmActiveMapName) dmActiveMapName.textContent = "Mapa: Chult DM";
   }
@@ -1023,6 +1029,91 @@ function initApp() {
     }
   });
 
+  // 25 Colores Vivos y de Alto Contraste Curados para el Mapa de Chult
+  const FACTION_PRESET_COLORS = [
+    { hex: "#ef4444", name: "Rojo Carmesí" },
+    { hex: "#dc2626", name: "Rojo Escarlata" },
+    { hex: "#f43f5e", name: "Rosa Rubí" },
+    { hex: "#e11d48", name: "Carmín Intenso" },
+    { hex: "#f97316", name: "Naranja Fuego" },
+    { hex: "#ea580c", name: "Naranja Lava" },
+    { hex: "#f59e0b", name: "Ámbar Dorado" },
+    { hex: "#d97706", name: "Oro Ocre" },
+    { hex: "#eab308", name: "Oro Dragón" },
+    { hex: "#facc15", name: "Amarillo Neón" },
+    { hex: "#84cc16", name: "Verde Lima" },
+    { hex: "#22c55e", name: "Verde Esmeralda" },
+    { hex: "#10b981", name: "Verde Jade" },
+    { hex: "#14b8a6", name: "Turquesa Selva" },
+    { hex: "#06b6d4", name: "Cian Glacial" },
+    { hex: "#0ea5e9", name: "Azul Celeste" },
+    { hex: "#38bdf8", name: "Azul Cielo" },
+    { hex: "#2563eb", name: "Azul Real" },
+    { hex: "#4f46e5", name: "Azul Índigo" },
+    { hex: "#7c3aed", name: "Violeta Místico" },
+    { hex: "#8b5cf6", name: "Amatista" },
+    { hex: "#a855f7", name: "Púrpura Arcano" },
+    { hex: "#d946ef", name: "Magenta Neón" },
+    { hex: "#ec4899", name: "Fucsia Intenso" },
+    { hex: "#fb7185", name: "Coral Brillante" }
+  ];
+
+  function initFactionPresetColors() {
+    if (!factionPresetColorsContainer) return;
+    factionPresetColorsContainer.innerHTML = "";
+    FACTION_PRESET_COLORS.forEach(({ hex, name }) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "preset-color-swatch";
+      btn.style.backgroundColor = hex;
+      btn.title = `${name} (${hex})`;
+      btn.dataset.color = hex.toLowerCase();
+      btn.addEventListener("click", () => {
+        selectFactionColor(hex);
+      });
+      factionPresetColorsContainer.appendChild(btn);
+    });
+  }
+
+  function selectFactionColor(hex) {
+    if (!hex) return;
+    inputFactionColor.value = hex;
+    factionColorHex.textContent = hex;
+    updateActivePresetSwatch(hex);
+  }
+
+  function updateActivePresetSwatch(hex) {
+    if (!factionPresetColorsContainer) return;
+    const target = (hex || "").toLowerCase();
+    factionPresetColorsContainer.querySelectorAll(".preset-color-swatch").forEach((swatch) => {
+      swatch.classList.toggle("active", swatch.dataset.color === target);
+    });
+  }
+
+  initFactionPresetColors();
+
+  function openCreateFactionModal() {
+    factionModalTitle.textContent = "Nueva Facción";
+    inputFactionId.value = "";
+    inputFactionName.value = "";
+    selectFactionColor("#ef4444");
+    btnFactionDelete.classList.add("hidden");
+    btnFactionSave.textContent = "Crear Facción";
+    factionModal.classList.remove("hidden");
+    inputFactionName.focus();
+  }
+
+  function openEditFactionModal(fac) {
+    factionModalTitle.textContent = "Editar Facción";
+    inputFactionId.value = fac.id;
+    inputFactionName.value = fac.name;
+    selectFactionColor(fac.color || "#ef4444");
+    btnFactionDelete.classList.remove("hidden");
+    btnFactionSave.textContent = "Guardar Cambios";
+    factionModal.classList.remove("hidden");
+    inputFactionName.focus();
+  }
+
   function renderFactionsPalette() {
     if (!dmFactionsPalette) return;
     dmFactionsPalette.innerHTML = "";
@@ -1038,35 +1129,47 @@ function initApp() {
     }
 
     factions.forEach((fac) => {
-      const pill = document.createElement("button");
-      pill.type = "button";
+      const pill = document.createElement("div");
       pill.className = `faction-pill ${fac.id === activeFactionId ? "active" : ""}`;
       pill.style.setProperty("--fac-color", fac.color);
       pill.innerHTML = `
-        <span class="faction-pill-dot" style="background-color: ${fac.color};"></span>
-        <span>${escapeHtml(fac.name)}</span>
+        <button type="button" class="faction-pill-select" title="Seleccionar '${escapeHtml(fac.name)}' para pintar hexágonos">
+          <span class="faction-pill-dot" style="background-color: ${fac.color};"></span>
+          <span>${escapeHtml(fac.name)}</span>
+        </button>
+        <button type="button" class="faction-pill-edit-btn" title="Editar '${escapeHtml(fac.name)}'">
+          ✏️
+        </button>
       `;
-      pill.addEventListener("click", () => {
+
+      const selectBtn = pill.querySelector(".faction-pill-select");
+      selectBtn.addEventListener("click", () => {
         activeFactionId = fac.id;
         renderFactionsPalette();
       });
+
+      const editBtn = pill.querySelector(".faction-pill-edit-btn");
+      editBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openEditFactionModal(fac);
+      });
+
+      pill.addEventListener("dblclick", () => {
+        openEditFactionModal(fac);
+      });
+
       dmFactionsPalette.appendChild(pill);
     });
   }
 
-  btnAddFaction.addEventListener("click", () => {
-    inputFactionName.value = "";
-    inputFactionColor.value = "#ef4444";
-    factionColorHex.textContent = "#ef4444";
-    factionModal.classList.remove("hidden");
-    inputFactionName.focus();
-  });
+  btnAddFaction.addEventListener("click", openCreateFactionModal);
 
   btnFactionModalClose.addEventListener("click", () => factionModal.classList.add("hidden"));
   btnFactionCancel.addEventListener("click", () => factionModal.classList.add("hidden"));
 
   inputFactionColor.addEventListener("input", (e) => {
     factionColorHex.textContent = e.target.value;
+    updateActivePresetSwatch(e.target.value);
   });
 
   btnFactionSave.addEventListener("click", () => {
@@ -1075,14 +1178,32 @@ function initApp() {
       alert("Por favor escribe el nombre de la facción.");
       return;
     }
-    const newFaction = {
+    const id = inputFactionId.value;
+    const factionData = {
+      ...(id ? { id } : {}),
       name,
       color: inputFactionColor.value
     };
-    saveFaction(newFaction);
-    activeFactionId = newFaction.id;
+    saveFaction(factionData);
+    activeFactionId = id || factionData.id;
     factionModal.classList.add("hidden");
     renderFactionsPalette();
+  });
+
+  btnFactionDelete.addEventListener("click", () => {
+    const id = inputFactionId.value;
+    if (!id) return;
+    const fac = getFactions().find(f => f.id === id);
+    const name = fac ? fac.name : "esta facción";
+    if (confirm(`¿Eliminar la facción "${name}"? Se borrará su territorio pintado en el mapa.`)) {
+      deleteFaction(id);
+      if (activeFactionId === id) {
+        const remaining = getFactions().filter(f => f.id !== id);
+        activeFactionId = remaining.length > 0 ? remaining[0].id : null;
+      }
+      factionModal.classList.add("hidden");
+      renderFactionsPalette();
+    }
   });
 
   // --- Modal de Configurar Imagen del Mapa DM ---
@@ -1113,8 +1234,8 @@ function initApp() {
         alert("Error guardando la imagen: " + err.message);
       }
     } else {
-      saveDmMapSettings({ sourceUrl: "MAPS - Chult 2.0 DM.png", isCustom: false });
-      mapViewer.setDmMapSource("MAPS - Chult 2.0 DM.png");
+      saveDmMapSettings({ sourceUrl: "Chult 2.0 - DM.png", isCustom: false });
+      mapViewer.setDmMapSource("Chult 2.0 - DM.png");
       if (dmActiveMapName) dmActiveMapName.textContent = "Mapa: Chult DM";
       dmMapModal.classList.add("hidden");
     }

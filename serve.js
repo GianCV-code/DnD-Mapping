@@ -30,6 +30,7 @@ function startServer(port, maxAttempts = 5) {
     if (reqPath === '/' || reqPath === '') {
       reqPath = '/index.html';
     }
+    console.log(`[${new Date().toLocaleTimeString()}] ${req.method} ${req.url}`);
 
     const filePath = path.join(BASE_DIR, reqPath);
 
@@ -72,7 +73,8 @@ function startServer(port, maxAttempts = 5) {
     const url = `http://localhost:${port}`;
     console.log('='.repeat(60));
     console.log(' Servidor Local Iniciado para DnD Mapping (Chult)');
-    console.log(` URL: ${url}`);
+    console.log(` URL Principal:   http://localhost:${port}`);
+    console.log(` URL Alternativa: http://127.0.0.1:${port}`);
     console.log(' Presiona Ctrl+C en esta consola para detener el servidor');
     console.log('='.repeat(60));
 

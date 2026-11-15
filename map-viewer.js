@@ -1275,23 +1275,23 @@ export class MapViewer {
       if (total === 2) {
         sizeClass = "cluster-size-duo";
         offsets = [
-          { dx: -16, dy: 10 },
-          { dx: 16, dy: 10 }
+          { dx: -22, dy: 10 },
+          { dx: 22, dy: 10 }
         ];
       } else if (total === 3) {
         sizeClass = "cluster-size-trio";
         offsets = [
-          { dx: 0, dy: -4 },
-          { dx: -14, dy: 20 },
-          { dx: 14, dy: 20 }
+          { dx: 0, dy: -8 },
+          { dx: -19, dy: 24 },
+          { dx: 19, dy: 24 }
         ];
       } else if (total >= 4) {
         sizeClass = "cluster-size-trio";
         offsets = [
-          { dx: -14, dy: -4 },
-          { dx: 14, dy: -4 },
-          { dx: -14, dy: 20 },
-          { dx: 14, dy: 20 }
+          { dx: -19, dy: -8 },
+          { dx: 19, dy: -8 },
+          { dx: -19, dy: 24 },
+          { dx: 19, dy: 24 }
         ];
       }
 
