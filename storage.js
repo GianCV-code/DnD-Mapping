@@ -334,7 +334,9 @@ export function clearRoute() {
   return saveRoute(null);
 }
 
-// --- Seguridad y PIN de DM ---
+// --- Seguridad y PIN de DM (Hardcodeado: 199117) ---
+const HARDCODED_DM_PIN_HASH = "03b25491583e5cd5bc43418c39ce2cce5c60adc498a3f9ec5bd33052b622a965";
+
 async function hashPin(pin) {
   const enc = new TextEncoder().encode(String(pin).trim());
   const buf = await crypto.subtle.digest("SHA-256", enc);
@@ -344,28 +346,18 @@ async function hashPin(pin) {
 }
 
 export function hasDmPin() {
-  try {
-    return Boolean(localStorage.getItem(DM_PIN_HASH_KEY));
-  } catch (err) {
-    return false;
-  }
+  return true;
 }
 
-export async function setDmPin(pin) {
-  if (!pin || String(pin).trim().length < 4) {
-    throw new Error("El PIN debe tener al menos 4 dígitos o caracteres.");
-  }
-  const hash = await hashPin(pin);
-  localStorage.setItem(DM_PIN_HASH_KEY, hash);
+export async function setDmPin(_pin) {
+  // El código de DM está fijado en el sistema
   return true;
 }
 
 export async function verifyDmPin(pin) {
   try {
-    const stored = localStorage.getItem(DM_PIN_HASH_KEY);
-    if (!stored) return false;
     const computed = await hashPin(pin);
-    return stored === computed;
+    return computed === HARDCODED_DM_PIN_HASH;
   } catch (err) {
     console.error("Error verificando PIN:", err);
     return false;

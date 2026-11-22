@@ -857,12 +857,9 @@ function initApp() {
 
   // --- Manejo del PIN y Desbloqueo de Sesión de DM ---
   function openDmPinModal() {
-    const hasPin = hasDmPin();
-    dmPinModalTitle.textContent = hasPin ? "Acceso de DM" : "Configurar PIN de DM";
-    dmPinModalDesc.textContent = hasPin
-      ? "Ingresa tu PIN de seguridad para acceder a la visión de DM:"
-      : "Crea un PIN numérico de 4 a 6 dígitos para proteger tu visión de DM contra miradas de jugadores:";
-    btnDmPinSubmit.textContent = hasPin ? "Desbloquear" : "Guardar PIN y Entrar";
+    dmPinModalTitle.textContent = "Acceso de DM";
+    dmPinModalDesc.textContent = "Ingresa tu PIN de seguridad para acceder a la visión de DM:";
+    btnDmPinSubmit.textContent = "Desbloquear";
     inputDmPin.value = "";
     dmPinError.classList.add("hidden");
     dmPinModal.classList.remove("hidden");
@@ -889,32 +886,21 @@ function initApp() {
 
   async function handlePinSubmit() {
     const pin = inputDmPin.value.trim();
-    if (!pin || pin.length < 4) {
-      dmPinError.textContent = "El PIN debe tener al menos 4 caracteres.";
+    if (!pin) {
+      dmPinError.textContent = "Ingresa el PIN de acceso.";
       dmPinError.classList.remove("hidden");
       return;
     }
 
-    if (!hasDmPin()) {
-      try {
-        await setDmPin(pin);
-        closeDmPinModal();
-        unlockDmMode();
-      } catch (err) {
-        dmPinError.textContent = err.message;
-        dmPinError.classList.remove("hidden");
-      }
+    const isValid = await verifyDmPin(pin);
+    if (isValid) {
+      closeDmPinModal();
+      unlockDmMode();
     } else {
-      const isValid = await verifyDmPin(pin);
-      if (isValid) {
-        closeDmPinModal();
-        unlockDmMode();
-      } else {
-        dmPinError.textContent = "PIN incorrecto. Inténtalo de nuevo.";
-        dmPinError.classList.remove("hidden");
-        inputDmPin.value = "";
-        inputDmPin.focus();
-      }
+      dmPinError.textContent = "PIN incorrecto. Inténtalo de nuevo.";
+      dmPinError.classList.remove("hidden");
+      inputDmPin.value = "";
+      inputDmPin.focus();
     }
   }
 
