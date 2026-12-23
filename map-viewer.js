@@ -1,5 +1,5 @@
 // Visor de mapa con Pan & Zoom optimizado para ratón y gestos táctiles (Pinch-to-zoom)
-import { getMarkerType, PARTY_TOKEN_DATA } from "./icons.js";
+import { getMarkerType, normalizeMarkerIcon, PARTY_TOKEN_DATA } from "./icons.js";
 
 export class MapViewer {
   constructor({
@@ -1342,7 +1342,7 @@ export class MapViewer {
 
     // 1. Filtrar marcadores visibles
     const visibleMarkers = (this.markers || []).filter((marker) => {
-      if (this.activeFilterType !== "all" && marker.icon !== this.activeFilterType) {
+      if (this.activeFilterType !== "all" && normalizeMarkerIcon(marker.icon) !== this.activeFilterType) {
         return false;
       }
       if (this.hideResolved && marker.resolved) {
@@ -1441,16 +1441,14 @@ export class MapViewer {
 
           partyEl.innerHTML = `
             <div class="party-pulse-ring"></div>
-            <div class="party-badge" title="Grupo de Aventureros ${hexTag}">
-              <div class="party-badge-inner">
-                ${PARTY_TOKEN_DATA.svg}
-              </div>
+            <div class="party-pin-wrap" title="Grupo de Aventureros ${hexTag}">
+              <img src="${PARTY_TOKEN_DATA.imgSrc}" alt="Grupo de Aventureros" class="party-pin-img" draggable="false">
               <span class="party-tag">GRUPO</span>
             </div>
             <div class="pin-popup ${isTopArea ? "popup-bottom" : ""}">
               <div class="pin-popup-header">
                 <div class="pin-popup-title-wrap">
-                  <span class="pin-popup-icon-wrap" style="color: ${PARTY_TOKEN_DATA.color};">${PARTY_TOKEN_DATA.svg}</span>
+                  <img src="${PARTY_TOKEN_DATA.imgSrc}" alt="" class="popup-sprite-icon" draggable="false">
                   <span class="pin-popup-title">Grupo de Aventureros</span>
                 </div>
                 ${hexTag ? `<span class="pin-popup-day">${hexTag}</span>` : ""}
@@ -1504,8 +1502,8 @@ export class MapViewer {
             <div class="pin-popup ${isTopArea ? "popup-bottom" : ""}">
               <div class="pin-popup-header">
                 <div class="pin-popup-title-wrap">
-                  <span class="pin-popup-icon-wrap" style="color: ${typeInfo.color};">${typeInfo.svg}</span>
-                  <span class="pin-popup-title">${escapeHtml(hasTitle ? marker.title : typeInfo.label)}</span>
+                  <img src="${typeInfo.imgSrc}" alt="" class="popup-sprite-icon" draggable="false">
+                  <span class="pin-popup-title">${escapeHtml(hasTitle ? marker.title : "Bandera")}</span>
                 </div>
                 ${marker.day ? `<span class="pin-popup-day">${escapeHtml(marker.day)}</span>` : ""}
               </div>
@@ -1517,10 +1515,8 @@ export class MapViewer {
           ` : "";
 
           pinEl.innerHTML = `
-            <div class="pin-badge" title="${escapeHtml(marker.title || typeInfo.label)}">
-              <div class="pin-badge-inner">
-                ${typeInfo.svg}
-              </div>
+            <div class="flag-pin-wrap" title="${escapeHtml(marker.title || "Bandera")}">
+              <img src="${typeInfo.imgSrc}" alt="" class="flag-pin-img" draggable="false">
             </div>
             ${marker.resolved ? '<span class="pin-check">✓</span>' : ""}
             ${marker.isSecret ? '<span class="pin-secret-badge">👁️</span>' : ""}

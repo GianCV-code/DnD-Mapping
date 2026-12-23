@@ -472,7 +472,46 @@ html, body {
   visibility: hidden !important;
 }
 
-/* Clases de Cluster Adaptativo para Marcadores */
+/* Clases de Cluster Adaptativo para Marcadores (Banderas 2MT) */
+.flag-pin-wrap {
+  width: 58px;
+  height: 66px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(-10px);
+  transition: transform var(--transition-fast), filter var(--transition-fast);
+}
+
+.flag-pin-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.82));
+  transition: transform var(--transition-fast), filter var(--transition-fast);
+  pointer-events: none;
+}
+
+.map-marker-pin:hover .flag-pin-img {
+  filter: drop-shadow(0 7px 10px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 8px var(--pin-color, rgba(243, 207, 101, 0.6)));
+}
+
+.map-marker-pin.resolved .flag-pin-img {
+  opacity: 0.72;
+  filter: grayscale(55%) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65));
+}
+
+.map-marker-pin.resolved:hover .flag-pin-img {
+  opacity: 1;
+  filter: grayscale(0%) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.9));
+}
+
+.cluster-size-duo .flag-pin-wrap {
+  width: 46px !important;
+  height: 52px !important;
+  transform: translateY(-6px);
+}
 .cluster-size-duo .pin-badge {
   width: 46px !important;
   height: 40px !important;
@@ -493,6 +532,11 @@ html, body {
   right: -2px !important;
 }
 
+.cluster-size-trio .flag-pin-wrap {
+  width: 38px !important;
+  height: 44px !important;
+  transform: translateY(-4px);
+}
 .cluster-size-trio .pin-badge {
   width: 38px !important;
   height: 33px !important;
@@ -671,6 +715,41 @@ html, body {
   align-items: center;
   gap: 6px;
   min-width: 0;
+}
+
+.popup-sprite-icon {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+}
+
+.sidebar-flag-img {
+  width: 22px;
+  height: 24px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.7));
+}
+
+.filter-pill-flag {
+  padding: 4px 9px;
+  gap: 5px;
+}
+
+.filter-pill-flag-img {
+  width: 18px;
+  height: 20px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+}
+
+.filter-pill-flag.active {
+  background: var(--pill-bg, rgba(212, 175, 55, 0.25)) !important;
+  border-color: var(--pill-border, var(--gold-glow)) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 10px var(--pill-bg, rgba(212, 175, 55, 0.4)) !important;
 }
 
 .pin-popup-emoji,
@@ -1282,7 +1361,31 @@ html, body {
   cursor: grabbing;
 }
 
-/* Clases de Cluster Adaptativo para la Ficha del Grupo */
+/* Clases de Cluster Adaptativo para la Ficha del Grupo (Pin 2MT Opción C) */
+.party-pin-wrap {
+  width: 68px;
+  height: 82px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(-20px);
+  transition: transform var(--transition-fast);
+}
+
+.party-pin-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 7px 10px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 10px rgba(243, 207, 101, 0.55));
+  pointer-events: none;
+}
+
+.cluster-size-duo .party-pin-wrap {
+  width: 54px !important;
+  height: 66px !important;
+  transform: translateY(-14px);
+}
 .cluster-size-duo .party-badge {
   width: 46px !important;
   height: 40px !important;
@@ -1299,14 +1402,19 @@ html, body {
 }
 .cluster-size-duo .party-pulse-ring {
   width: 58px !important;
-  height: 58px !important;
+  height: 32px !important;
 }
 .cluster-size-duo .party-tag {
   font-size: 0.48rem !important;
   padding: 0px 4px !important;
-  bottom: -5px !important;
+  bottom: -10px !important;
 }
 
+.cluster-size-trio .party-pin-wrap {
+  width: 46px !important;
+  height: 56px !important;
+  transform: translateY(-10px);
+}
 .cluster-size-trio .party-badge {
   width: 38px !important;
   height: 33px !important;
@@ -1322,13 +1430,13 @@ html, body {
   stroke-width: 2.3px !important;
 }
 .cluster-size-trio .party-pulse-ring {
-  width: 48px !important;
-  height: 48px !important;
+  width: 46px !important;
+  height: 26px !important;
 }
 .cluster-size-trio .party-tag {
   font-size: 0.42rem !important;
   padding: 0px 3px !important;
-  bottom: -4px !important;
+  bottom: -8px !important;
 }
 
 .party-badge {
@@ -1382,18 +1490,18 @@ html, body {
 
 .party-tag {
   position: absolute;
-  bottom: -7px;
+  bottom: -14px;
   left: 50%;
   transform: translateX(-50%);
-  background: #8f1d1d;
-  color: #ffffff;
-  font-size: 0.6rem;
+  background: rgba(145, 22, 42, 0.96);
+  color: #fffaf0;
+  font-size: 0.62rem;
   font-weight: 900;
   letter-spacing: 0.8px;
-  padding: 1px 6px;
-  border-radius: var(--radius-sm);
-  border: 1px solid #f87171;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  border: 1px solid #f3cf65;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
   white-space: nowrap;
   z-index: 5;
 }
@@ -1411,17 +1519,18 @@ html, body {
 
 .party-pulse-ring {
   position: absolute;
-  width: 70px;
-  height: 70px;
+  width: 68px;
+  height: 36px;
   border-radius: 50%;
-  border: 1.5px solid rgba(234, 179, 8, 0.75);
-  animation: party-beacon 2.5s infinite cubic-bezier(0.2, 0.8, 0.2, 1);
+  border: 2.5px solid rgba(243, 207, 101, 0.85);
+  box-shadow: 0 0 14px rgba(243, 207, 101, 0.55);
+  animation: party-beacon 2.2s infinite ease-in-out;
   pointer-events: none;
 }
 
 @keyframes party-beacon {
-  0% { transform: scale(0.6); opacity: 1; }
-  100% { transform: scale(1.5); opacity: 0; }
+  0%, 100% { transform: scale(0.92); opacity: 0.92; }
+  50% { transform: scale(1.16); opacity: 0.4; }
 }
 
 /* Modal del Grupo */
@@ -1983,6 +2092,38 @@ html, body {
   border: 2px solid var(--gold-glow, #f3cf65) !important;
   box-shadow: 0 0 16px rgba(243, 207, 101, 0.5), 0 4px 12px rgba(0, 0, 0, 0.7) !important;
   transform: translateY(-2px) scale(1.02);
+}
+
+.category-select-card.flag-color-card {
+  padding: 10px 6px;
+  gap: 6px;
+}
+
+.flag-option-img {
+  width: 38px;
+  height: 42px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.75));
+  transition: transform var(--transition-fast);
+  pointer-events: none;
+}
+
+.category-select-card.flag-color-card:hover .flag-option-img,
+.category-select-card.flag-color-card.active .flag-option-img {
+  transform: scale(1.1);
+}
+
+.flag-color-swatch {
+  width: 22px;
+  height: 5px;
+  border-radius: 9999px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.category-select-card.flag-color-card.active {
+  background: var(--opt-bg, rgba(212, 175, 55, 0.22)) !important;
+  border: 2px solid var(--opt-border, #f3cf65) !important;
+  box-shadow: 0 0 14px var(--opt-bg, rgba(243, 207, 101, 0.45)), 0 4px 10px rgba(0, 0, 0, 0.7) !important;
 }
 
 .category-card-emoji {

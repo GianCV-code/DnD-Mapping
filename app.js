@@ -1,5 +1,5 @@
 // Controlador Principal de la Aplicación de Exploración de Chult
-import { MARKER_TYPES, getMarkerType } from "./icons.js";
+import { MARKER_TYPES, getMarkerType, normalizeMarkerIcon } from "./icons.js";
 import {
   getMarkers,
   saveMarker,
@@ -285,7 +285,7 @@ function initApp() {
       const snap = mapViewer.snapToHexCenter(pxX, pxY);
       const posX = snap ? snap.percentX : percentX;
       const posY = snap ? snap.percentY : percentY;
-      openCreateMarkerModal(posX, posY, "camp", snap ? snap.hexId : null);
+      openCreateMarkerModal(posX, posY, "flag_gold", snap ? snap.hexId : null);
     },
     onMoveMarkerClick: (percentX, percentY) => {
       if (pendingMoveMarkerId) {
@@ -636,13 +636,13 @@ function initApp() {
     modalCategoryPicker.innerHTML = "";
     Object.values(MARKER_TYPES).forEach((type) => {
       const card = document.createElement("div");
-      card.className = "category-select-card";
+      card.className = "category-select-card flag-color-card";
       card.dataset.type = type.id;
       card.style.setProperty("--opt-bg", type.bgColor);
       card.style.setProperty("--opt-border", type.borderColor);
       card.innerHTML = `
-        <span class="category-card-icon" style="color: ${type.color}; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;">${type.svg}</span>
-        <span class="category-card-label">${type.label}</span>
+        <img src="${type.imgSrc}" alt="" class="flag-option-img" draggable="false">
+        <span class="flag-color-swatch" style="background: ${type.color};"></span>
       `;
       card.addEventListener("click", () => {
         document.querySelectorAll(".category-select-card").forEach(c => c.classList.remove("active"));
@@ -710,12 +710,12 @@ function initApp() {
     filterPillsContainer.appendChild(allPill);
 
     Object.values(MARKER_TYPES).forEach((type) => {
-      const count = visibleMarkers.filter(m => m.icon === type.id).length;
+      const count = visibleMarkers.filter(m => normalizeMarkerIcon(m.icon) === type.id).length;
       const pill = document.createElement("button");
-      pill.className = `filter-pill ${currentFilterCategory === type.id ? "active" : ""}`;
+      pill.className = `filter-pill filter-pill-flag ${currentFilterCategory === type.id ? "active" : ""}`;
       pill.style.setProperty("--pill-bg", type.bgColor);
       pill.style.setProperty("--pill-border", type.borderColor);
-      pill.innerHTML = `<span class="filter-pill-icon" style="color: ${type.color}; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center;">${type.svg}</span> <span>${type.label}</span> <span class="badge-count">${count}</span>`;
+      pill.innerHTML = `<img src="${type.imgSrc}" alt="" class="filter-pill-flag-img" draggable="false"> <span class="badge-count">${count}</span>`;
       pill.addEventListener("click", () => {
         currentFilterCategory = type.id;
         renderFilterPills();
@@ -777,7 +777,7 @@ function initApp() {
     }
 
     const filtered = markers.filter((m) => {
-      if (currentFilterCategory !== "all" && m.icon !== currentFilterCategory) {
+      if (currentFilterCategory !== "all" && normalizeMarkerIcon(m.icon) !== currentFilterCategory) {
         return false;
       }
       if (hideResolved && m.resolved) {
@@ -812,8 +812,8 @@ function initApp() {
       card.innerHTML = `
         <div class="card-header-row">
           <div class="card-title-group">
-            <span class="card-icon" style="color: ${typeInfo.color}; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center;">${typeInfo.svg}</span>
-            <span class="card-title">${escapeHtml(m.title || typeInfo.label || "Marcador")}</span>
+            <img src="${typeInfo.imgSrc}" alt="" class="sidebar-flag-img" draggable="false">
+            <span class="card-title">${escapeHtml(m.title || "Bandera")}</span>
           </div>
           <div class="card-meta-row">
             ${m.day ? `<span class="card-badge-day">${escapeHtml(m.day)}</span>` : ""}
@@ -840,7 +840,7 @@ function initApp() {
   // ==========================================================================
   // Modal de Marcador (Crear y Editar)
   // ==========================================================================
-  function openCreateMarkerModal(percentX, percentY, iconType = "camp", hexId = null) {
+  function openCreateMarkerModal(percentX, percentY, iconType = "flag_gold", hexId = null) {
     modalTitle.textContent = hexId ? `Nuevo Marcador (Hex #${hexId})` : "Nuevo Marcador";
     markerFormId.value = "";
     markerFormX.value = percentX;
@@ -876,14 +876,15 @@ function initApp() {
   }
 
   function selectModalCategory(typeId) {
+    const normalized = normalizeMarkerIcon(typeId);
     document.querySelectorAll(".category-select-card").forEach((card) => {
-      card.classList.toggle("active", card.dataset.type === typeId);
+      card.classList.toggle("active", card.dataset.type === normalized);
     });
   }
 
   function getSelectedModalCategory() {
     const active = document.querySelector(".category-select-card.active");
-    return active ? active.dataset.type : "camp";
+    return active ? active.dataset.type : "flag_gold";
   }
 
   function closeMarkerModal() {
