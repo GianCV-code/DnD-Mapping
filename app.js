@@ -54,6 +54,7 @@ function initApp() {
   const dmMapImageEl = document.getElementById("dm-map-image");
   const peekingLensRingEl = document.getElementById("peeking-lens-ring");
   const factionsSvgEl = document.getElementById("factions-svg");
+  const hexNumbersSvgEl = document.getElementById("hex-numbers-svg");
   const markersLayerEl = document.getElementById("markers-layer");
   const partyLayerEl = document.getElementById("party-layer");
   const routeSvgEl = document.getElementById("route-svg");
@@ -205,6 +206,7 @@ function initApp() {
     dmMapImageEl,
     peekingLensRingEl,
     factionsSvgEl,
+    hexNumbersSvgEl,
     markersLayerEl,
     partyLayerEl,
     routeSvgEl,

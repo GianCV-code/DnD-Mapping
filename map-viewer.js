@@ -15,6 +15,7 @@ export class MapViewer {
     dmMapImageEl,
     peekingLensRingEl,
     factionsSvgEl,
+    hexNumbersSvgEl,
     onMarkerClick,
     onMarkerMove,
     onMapClick,
@@ -33,6 +34,7 @@ export class MapViewer {
     this.dmMapImageEl = dmMapImageEl;
     this.peekingLensRingEl = peekingLensRingEl;
     this.factionsSvgEl = factionsSvgEl;
+    this.hexNumbersSvgEl = hexNumbersSvgEl;
     this.markersLayerEl = markersLayerEl;
     this.partyLayerEl = partyLayerEl;
     this.routeSvgEl = routeSvgEl;
@@ -103,6 +105,46 @@ export class MapViewer {
     this.lastClickTime = 0;
 
     this.initEvents();
+    this.renderHexNumbers();
+  }
+
+  renderHexNumbers() {
+    if (!this.hexNumbersSvgEl) return;
+
+    const colDx = 110.85125168440817; // 192 / sqrt(3)
+    const col0X = 36.5;
+    const totalCols = 26;
+    const w = 2816;
+    const labels = [];
+
+    for (let colIdx = 0; colIdx < totalCols; colIdx++) {
+      const colNum = colIdx + 1;
+      const colStr = String(colNum).padStart(2, "0");
+      const cx = col0X + colIdx * colDx;
+      const x = Math.min(Math.max(cx, 24), w - 24).toFixed(1);
+
+      if (colIdx % 2 === 0) {
+        // Columnas impares (01, 03, 05...): 16 hexágonos completos
+        for (let r = 0; r < 16; r++) {
+          const rowStr = String(r + 1).padStart(2, "0");
+          const cy = 63 + r * 128;
+          const y = cy - 46;
+          labels.push(`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="hanging" class="hex-number-label">${colStr}${rowStr}</text>`);
+        }
+      } else {
+        // Columnas pares (02, 04, 06...): fila 01 arriba, 02..16 intermedias, 17 abajo
+        labels.push(`<text x="${x}" y="16" text-anchor="middle" dominant-baseline="hanging" class="hex-number-label">${colStr}01</text>`);
+        for (let r = 1; r < 16; r++) {
+          const rowStr = String(r + 1).padStart(2, "0");
+          const cy = 127 + (r - 1) * 128;
+          const y = cy - 46;
+          labels.push(`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="hanging" class="hex-number-label">${colStr}${rowStr}</text>`);
+        }
+        labels.push(`<text x="${x}" y="1995" text-anchor="middle" dominant-baseline="hanging" class="hex-number-label">${colStr}17</text>`);
+      }
+    }
+
+    this.hexNumbersSvgEl.innerHTML = `<g class="hex-numbers-group">${labels.join("")}</g>`;
   }
 
   initEvents() {

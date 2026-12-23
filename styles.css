@@ -2461,6 +2461,30 @@ html, body {
   z-index: 4;
 }
 
+/* Capa SVG Vectorial de Numeración Hexagonal */
+.hex-numbers-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2816px;
+  height: 2048px;
+  pointer-events: none;
+  user-select: none;
+  z-index: 5;
+}
+
+.hex-number-label {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 16px;
+  font-weight: 700;
+  fill: #ffffff;
+  stroke: #000000;
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+  opacity: 0.92;
+}
+
 .hex-faction-poly {
   transition: fill-opacity var(--transition-fast), stroke-width var(--transition-fast);
   cursor: pointer;
