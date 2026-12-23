@@ -1,0 +1,67 @@
+{
+  "source": "2MT World Map Hex Tiles v2.2",
+  "tileSize": [
+    286,
+    249
+  ],
+  "biomes": {
+    "forest": [
+      "assets/hex-tiles/forest_1.webp",
+      "assets/hex-tiles/forest_2.webp",
+      "assets/hex-tiles/forest_3.webp",
+      "assets/hex-tiles/forest_4.webp",
+      "assets/hex-tiles/forest_5.webp"
+    ],
+    "plains": [
+      "assets/hex-tiles/plains_1.webp",
+      "assets/hex-tiles/plains_2.webp",
+      "assets/hex-tiles/plains_3.webp",
+      "assets/hex-tiles/plains_4.webp",
+      "assets/hex-tiles/plains_5.webp"
+    ],
+    "hill": [
+      "assets/hex-tiles/hill_1.webp",
+      "assets/hex-tiles/hill_2.webp",
+      "assets/hex-tiles/hill_3.webp",
+      "assets/hex-tiles/hill_4.webp",
+      "assets/hex-tiles/hill_5.webp"
+    ],
+    "mountain": [
+      "assets/hex-tiles/mountain_1.webp",
+      "assets/hex-tiles/mountain_2.webp",
+      "assets/hex-tiles/mountain_3.webp",
+      "assets/hex-tiles/mountain_4.webp"
+    ],
+    "volcano": [
+      "assets/hex-tiles/volcano_1.webp",
+      "assets/hex-tiles/volcano_2.webp"
+    ],
+    "swamp": [
+      "assets/hex-tiles/swamp_1.webp",
+      "assets/hex-tiles/swamp_2.webp",
+      "assets/hex-tiles/swamp_3.webp",
+      "assets/hex-tiles/swamp_4.webp",
+      "assets/hex-tiles/swamp_5.webp"
+    ],
+    "water": [
+      "assets/hex-tiles/water_1.webp",
+      "assets/hex-tiles/water_2.webp",
+      "assets/hex-tiles/water_3.webp",
+      "assets/hex-tiles/water_4.webp"
+    ],
+    "river": [
+      "assets/hex-tiles/river_1.webp",
+      "assets/hex-tiles/river_2.webp",
+      "assets/hex-tiles/river_3.webp"
+    ],
+    "ruins": [
+      "assets/hex-tiles/ruins_1.webp"
+    ],
+    "settlement": [
+      "assets/hex-tiles/settlement_1.webp",
+      "assets/hex-tiles/settlement_2.webp",
+      "assets/hex-tiles/settlement_3.webp",
+      "assets/hex-tiles/settlement_4.webp"
+    ]
+  }
+}
