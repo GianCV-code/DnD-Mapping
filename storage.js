@@ -158,7 +158,8 @@ function pushStateToCloud() {
         hexRivers: getRevealedRivers(),
         updatedAt: Date.now()
       };
-      await setDoc(campaignDocRef, payload, { merge: true });
+      // Sin { merge: true } para que al borrar un hexágono del mapa hexTerrain se elimine también en Firestore
+      await setDoc(campaignDocRef, payload);
       updateSyncStatus("online");
     } catch (err) {
       console.warn("Error guardando en Firestore:", err);

@@ -37,7 +37,7 @@ import {
   subscribeRevealedRivers,
   toggleHexRiver,
   removeHexRiver
-} from "./storage.js";
+} from "./storage.js?v=3.2";
 import { MapViewer } from "./map-viewer.js";
 
 const TERRAIN_BIOMES = [
