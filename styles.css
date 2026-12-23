@@ -412,7 +412,7 @@ html, body {
   will-change: transform;
 }
 
-.map-container img {
+.map-container > img {
   display: block;
   width: 2816px;
   height: 2048px;
