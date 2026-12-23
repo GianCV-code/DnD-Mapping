@@ -612,9 +612,9 @@ export async function clearCustomDmMapImage() {
 export function getDmMapSettings() {
   try {
     const raw = localStorage.getItem(DM_MAP_SETTINGS_KEY);
-    return raw ? JSON.parse(raw) : { sourceUrl: "Chult 2.0 - DM.png", isCustom: false };
+    return raw ? JSON.parse(raw) : { sourceUrl: "mapa_dm.jpg", isCustom: false };
   } catch (err) {
-    return { sourceUrl: "Chult 2.0 - DM.png", isCustom: false };
+    return { sourceUrl: "mapa_dm.jpg", isCustom: false };
   }
 }
 

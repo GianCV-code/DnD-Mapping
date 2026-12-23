@@ -168,16 +168,16 @@ export class MapViewer {
 
   centerView() {
     const vRect = this.viewportEl.getBoundingClientRect();
-    const naturalW = this.mapImageEl.naturalWidth || 2816;
-    const naturalH = this.mapImageEl.naturalHeight || 2048;
+    const mapW = 2816;
+    const mapH = 2048;
 
-    const scaleX = vRect.width / naturalW;
-    const scaleY = vRect.height / naturalH;
+    const scaleX = vRect.width / mapW;
+    const scaleY = vRect.height / mapH;
     this.scale = Math.max(Math.min(scaleX, scaleY) * 1.15, 0.45);
 
-    // Centrar inicialmente cerca de Port Nyanzaru (zona superior derecha)
-    this.translateX = -(naturalW * 0.75 * this.scale - vRect.width * 0.5);
-    this.translateY = -(naturalH * 0.15 * this.scale - vRect.height * 0.35);
+    // Centrar inicialmente hacia la zona revelada (Valle Madriguera, superior izquierda)
+    this.translateX = -(mapW * 0.25 * this.scale - vRect.width * 0.5);
+    this.translateY = -(mapH * 0.20 * this.scale - vRect.height * 0.35);
 
     this.applyTransform();
   }
@@ -598,12 +598,12 @@ export class MapViewer {
   // Centrar y enfocar un marcador específico
   focusOnMarker(percentX, percentY, targetScale = 1.3) {
     const vRect = this.viewportEl.getBoundingClientRect();
-    const naturalW = this.mapImageEl.naturalWidth || 2816;
-    const naturalH = this.mapImageEl.naturalHeight || 2048;
+    const mapW = 2816;
+    const mapH = 2048;
 
     this.scale = targetScale;
-    const mapPxX = (percentX / 100) * naturalW;
-    const mapPxY = (percentY / 100) * naturalH;
+    const mapPxX = (percentX / 100) * mapW;
+    const mapPxY = (percentY / 100) * mapH;
 
     this.translateX = vRect.width * 0.5 - mapPxX * this.scale;
     this.translateY = vRect.height * 0.5 - mapPxY * this.scale;

@@ -833,11 +833,12 @@ function initApp() {
         return;
       }
     }
-    const defaultUrl = (settings.sourceUrl && settings.sourceUrl !== "MAPS - Chult 2.0 DM.png")
+    const legacyDefaults = ["MAPS - Chult 2.0 DM.png", "Chult 2.0 - DM.png"];
+    const defaultUrl = (settings.sourceUrl && !legacyDefaults.includes(settings.sourceUrl))
       ? settings.sourceUrl
-      : "Chult 2.0 - DM.png";
+      : "mapa_dm.jpg";
     mapViewer.setDmMapSource(defaultUrl);
-    if (dmActiveMapName) dmActiveMapName.textContent = "Mapa: Chult DM";
+    if (dmActiveMapName) dmActiveMapName.textContent = "Mapa: DM";
   }
   initDmMapSource();
 
@@ -1220,9 +1221,9 @@ function initApp() {
         alert("Error guardando la imagen: " + err.message);
       }
     } else {
-      saveDmMapSettings({ sourceUrl: "Chult 2.0 - DM.png", isCustom: false });
-      mapViewer.setDmMapSource("Chult 2.0 - DM.png");
-      if (dmActiveMapName) dmActiveMapName.textContent = "Mapa: Chult DM";
+      saveDmMapSettings({ sourceUrl: "mapa_dm.jpg", isCustom: false });
+      mapViewer.setDmMapSource("mapa_dm.jpg");
+      if (dmActiveMapName) dmActiveMapName.textContent = "Mapa: DM";
       dmMapModal.classList.add("hidden");
     }
   });
