@@ -16,6 +16,9 @@ export class MapViewer {
     peekingLensRingEl,
     factionsSvgEl,
     hexNumbersSvgEl,
+    hexTilesLayerEl,
+    hexGridSvgEl,
+    riversClipEl,
     onMarkerClick,
     onMarkerMove,
     onMapClick,
@@ -23,6 +26,7 @@ export class MapViewer {
     onMovePartyClick,
     onMoveMarkerClick,
     onHexClick,
+    onTerrainHexClick,
     onRouteUpdate,
     onRouteFinish,
     onRouteDelete,
@@ -35,6 +39,9 @@ export class MapViewer {
     this.peekingLensRingEl = peekingLensRingEl;
     this.factionsSvgEl = factionsSvgEl;
     this.hexNumbersSvgEl = hexNumbersSvgEl;
+    this.hexTilesLayerEl = hexTilesLayerEl;
+    this.hexGridSvgEl = hexGridSvgEl;
+    this.riversClipEl = riversClipEl;
     this.markersLayerEl = markersLayerEl;
     this.partyLayerEl = partyLayerEl;
     this.routeSvgEl = routeSvgEl;
@@ -48,6 +55,7 @@ export class MapViewer {
     this.onMovePartyClick = onMovePartyClick;
     this.onMoveMarkerClick = onMoveMarkerClick;
     this.onHexClick = onHexClick;
+    this.onTerrainHexClick = onTerrainHexClick;
     this.onRouteUpdate = onRouteUpdate;
     this.onRouteFinish = onRouteFinish;
     this.onRouteDelete = onRouteDelete;
@@ -178,6 +186,8 @@ export class MapViewer {
         } else {
           this.drawActiveRouteWithPreview(null);
         }
+      } else if (this.mode === "paint_terrain" || this.mode === "paint_faction") {
+        this.clearActiveMeasurement();
       }
     });
   }
@@ -186,7 +196,9 @@ export class MapViewer {
     this.mode = mode;
     this.activeIconType = iconType;
 
-    if (mode === "add_pin" || mode === "measure" || mode === "move_party" || mode === "move_marker" || mode === "paint_faction") {
+    this.viewportEl.classList.toggle("viewport-painting", mode === "paint_terrain" || mode === "paint_faction");
+
+    if (mode === "add_pin" || mode === "measure" || mode === "move_party" || mode === "move_marker" || mode === "paint_faction" || mode === "paint_terrain") {
       this.viewportEl.classList.add("cursor-crosshair");
       this.viewportEl.classList.remove("cursor-grab", "cursor-grabbing");
     } else {
@@ -194,7 +206,9 @@ export class MapViewer {
       this.viewportEl.classList.add("cursor-grab");
     }
 
-    if (mode !== "measure" && mode !== "paint_faction") {
+    if (mode !== "measure" && mode !== "paint_faction" && mode !== "paint_terrain") {
+      this.clearActiveMeasurement();
+    } else if (mode === "paint_terrain") {
       this.clearActiveMeasurement();
     } else if (mode === "measure") {
       // Al entrar en modo camino: si ya hay una ruta guardada, permitir editarla o verla
@@ -312,15 +326,19 @@ export class MapViewer {
       }
     }
 
-    // Modo pintar facción: previsualizar hexágono al pasar el cursor
-    if (this.mode === "paint_faction" && !this.isDragging) {
+    // Modo pintar facción o terreno: previsualizar hexágono al pasar el cursor
+    if ((this.mode === "paint_faction" || this.mode === "paint_terrain") && !this.isDragging) {
       const coords = this.screenToMapPercent(e.clientX, e.clientY);
-      if (coords) {
+      if (coords && coords.x >= 0 && coords.x <= 100 && coords.y >= 0 && coords.y <= 100) {
         const curPxX = (coords.x / 100) * 2816;
         const curPxY = (coords.y / 100) * 2048;
         const snapped = this.snapToHexCenter(curPxX, curPxY);
         if (snapped) {
-          this.drawHoverHex(snapped);
+          if (this.mode === "paint_terrain") {
+            this.drawTerrainHoverHex(snapped);
+          } else {
+            this.drawHoverHex(snapped);
+          }
         }
       }
     }
@@ -550,7 +568,7 @@ export class MapViewer {
 
   processMapClick(clientX, clientY) {
     const target = document.elementFromPoint(clientX, clientY);
-    if (target && target.closest(".map-marker-pin, .party-token-pin")) {
+    if (this.mode !== "paint_terrain" && this.mode !== "paint_faction" && target && target.closest(".map-marker-pin, .party-token-pin")) {
       return;
     }
 
@@ -566,6 +584,13 @@ export class MapViewer {
     } else if (this.mode === "move_marker") {
       if (this.onMoveMarkerClick) {
         this.onMoveMarkerClick(coords.x, coords.y);
+      }
+    } else if (this.mode === "paint_terrain") {
+      const pxX = (coords.x / 100) * 2816;
+      const pxY = (coords.y / 100) * 2048;
+      const snapped = this.snapToHexCenter(pxX, pxY);
+      if (snapped && this.onTerrainHexClick) {
+        this.onTerrainHexClick(snapped.hexId, snapped);
       }
     } else if (this.mode === "paint_faction") {
       const pxX = (coords.x / 100) * 2816;
@@ -747,10 +772,10 @@ export class MapViewer {
     return best;
   }
 
-  getHexPolygonPoints(cx, cy) {
-    const R = 73.900826; // 128 / Math.sqrt(3)
+  getHexPolygonPoints(cx, cy, pad = 0) {
+    const R = 73.900826 + pad; // 128 / Math.sqrt(3)
     const halfR = R / 2;
-    const halfH = 64.0;
+    const halfH = 64.0 + pad * 0.866;
     // 6 vértices en sentido horario para hexágono flat-topped (borde sup e inf horizontales):
     return [
       `${(cx + R).toFixed(1)},${cy.toFixed(1)}`,
@@ -760,6 +785,66 @@ export class MapViewer {
       `${(cx - halfR).toFixed(1)},${(cy + halfH).toFixed(1)}`,
       `${(cx + halfR).toFixed(1)},${(cy + halfH).toFixed(1)}`
     ].join(" ");
+  }
+
+  // --- Renderizado de Terrenos 2MT y Ríos ---
+  renderHexTerrain(terrainMap = {}, biomesList = []) {
+    if (!this.hexTilesLayerEl) return;
+
+    const biomeById = new Map();
+    (biomesList || []).forEach(b => biomeById.set(b.id, b));
+
+    const TILE_DRAW_W = 292;
+    const TILE_DRAW_H = 254;
+    const TILE_OFFSET_X = 0.7;
+    const TILE_OFFSET_Y = 0.8;
+
+    const entries = Object.entries(terrainMap || {})
+      .map(([hexId, data]) => {
+        const center = this.getHexCenterFromId(hexId);
+        if (!center || !data || !data.biomeId) return null;
+        return { hexId, ...data, ...center };
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.cy - b.cy);
+
+    this.hexTilesLayerEl.innerHTML = entries.map(e => {
+      const biome = biomeById.get(e.biomeId);
+      if (!biome || !biome.files || biome.files.length === 0) return "";
+      const idx = Math.abs(e.variantIdx || 0) % biome.files.length;
+      const file = biome.files[idx];
+      return `<img class="hex-tile-img" src="assets/hex-tiles/${file}" style="left:${e.cx + TILE_OFFSET_X}px; top:${e.cy + TILE_OFFSET_Y}px; width:${TILE_DRAW_W}px; height:${TILE_DRAW_H}px;" draggable="false">`;
+    }).join("");
+
+    if (this.hexGridSvgEl) {
+      this.hexGridSvgEl.innerHTML = entries.map(e =>
+        `<polygon points="${this.getHexPolygonPoints(e.cx, e.cy)}" stroke="rgba(18, 22, 18, 0.5)" stroke-width="1.6" fill="none" />`
+      ).join("");
+    }
+  }
+
+  renderRevealedRivers(riversList = []) {
+    if (!this.riversClipEl) return;
+    const polys = (riversList || []).map(hexId => {
+      const center = this.getHexCenterFromId(hexId);
+      if (!center) return "";
+      return `<polygon points="${this.getHexPolygonPoints(center.cx, center.cy, 2.2)}" />`;
+    }).filter(Boolean);
+    this.riversClipEl.innerHTML = polys.join("");
+  }
+
+  drawTerrainHoverHex(snapped) {
+    if (!this.measureSvgEl) return;
+    const color = this.activeIconType === "river" ? "#38bdf8"
+      : (this.activeIconType === "erase" ? "#ef4444" : "#d4af37");
+    this.measureSvgEl.innerHTML = `
+      <g class="measure-group-hover">
+        <polygon points="${this.getHexPolygonPoints(snapped.x, snapped.y)}" fill="none" style="fill: none !important;" stroke="${color}" stroke-width="3" stroke-dasharray="8 4" />
+      </g>
+    `;
+    if (this.measureBadgeEl) {
+      this.measureBadgeEl.classList.add("hidden");
+    }
   }
 
   getHexCenterFromId(hexId) {

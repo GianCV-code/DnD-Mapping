@@ -11,6 +11,8 @@ const DM_PIN_HASH_KEY = "chult_dm_pin_hash_v1";
 const FACTIONS_KEY = "chult_campaign_factions_v1";
 const HEX_FACTIONS_KEY = "chult_campaign_hex_factions_v1";
 const DM_MAP_SETTINGS_KEY = "chult_dm_map_settings_v1";
+const HEX_TERRAIN_KEY = "chult_campaign_hex_terrain_v1";
+const HEX_RIVERS_KEY = "chult_campaign_hex_rivers_v1";
 
 // Configuración de Firebase para el proyecto existente: dnd-logros-campana-2026
 const firebaseConfig = {
@@ -37,6 +39,12 @@ let factionsCache = null;
 
 let hexFactionsListeners = [];
 let hexFactionsCache = null;
+
+let hexTerrainListeners = [];
+let hexTerrainCache = null;
+
+let hexRiversListeners = [];
+let hexRiversCache = null;
 
 let syncStatus = "connecting"; // 'online' | 'offline' | 'syncing'
 let syncListeners = [];
@@ -89,6 +97,24 @@ try {
         notifyRouteListeners();
       }
 
+      // 4. Sincronizar Terrenos 2MT
+      if (data.hexTerrain && typeof data.hexTerrain === "object") {
+        hexTerrainCache = data.hexTerrain;
+        try {
+          localStorage.setItem(HEX_TERRAIN_KEY, JSON.stringify(data.hexTerrain));
+        } catch (e) {}
+        notifyHexTerrainListeners();
+      }
+
+      // 5. Sincronizar Ríos Revelados
+      if (Array.isArray(data.hexRivers)) {
+        hexRiversCache = data.hexRivers;
+        try {
+          localStorage.setItem(HEX_RIVERS_KEY, JSON.stringify(data.hexRivers));
+        } catch (e) {}
+        notifyHexRiversListeners();
+      }
+
       isRemoteUpdate = false;
       updateSyncStatus("online");
     } else {
@@ -128,6 +154,8 @@ function pushStateToCloud() {
         markers: getMarkers(),
         party: getPartyPosition(),
         route: getRoute(),
+        hexTerrain: getHexTerrain(),
+        hexRivers: getRevealedRivers(),
         updatedAt: Date.now()
       };
       await setDoc(campaignDocRef, payload, { merge: true });
@@ -626,14 +654,139 @@ export function saveDmMapSettings(settings) {
   }
 }
 
+// --- Terrenos Hexagonales (Biomas 2MT) ---
+export function getHexTerrain() {
+  if (hexTerrainCache !== null) return hexTerrainCache;
+  try {
+    const raw = localStorage.getItem(HEX_TERRAIN_KEY);
+    hexTerrainCache = raw ? JSON.parse(raw) : {};
+  } catch (err) {
+    hexTerrainCache = {};
+  }
+  return hexTerrainCache;
+}
+
+export function subscribeHexTerrain(callback) {
+  hexTerrainListeners.push(callback);
+  callback(getHexTerrain());
+  return () => {
+    hexTerrainListeners = hexTerrainListeners.filter(cb => cb !== callback);
+  };
+}
+
+function notifyHexTerrainListeners() {
+  const data = getHexTerrain();
+  hexTerrainListeners.forEach(cb => {
+    try { cb(data); } catch (e) { console.error(e); }
+  });
+}
+
+function persistHexTerrain(terrainMap) {
+  hexTerrainCache = terrainMap;
+  try {
+    localStorage.setItem(HEX_TERRAIN_KEY, JSON.stringify(terrainMap));
+  } catch (err) {
+    console.error("Error guardando terrenos:", err);
+  }
+  notifyHexTerrainListeners();
+  pushStateToCloud();
+}
+
+export function setHexBiome(hexId, biomeId, totalVariants = 1) {
+  const current = { ...getHexTerrain() };
+  const existing = current[hexId];
+  if (existing && existing.biomeId === biomeId) {
+    current[hexId] = {
+      biomeId,
+      variantIdx: (existing.variantIdx + 1) % Math.max(1, totalVariants)
+    };
+  } else {
+    current[hexId] = {
+      biomeId,
+      variantIdx: Math.floor(Math.random() * Math.max(1, totalVariants))
+    };
+  }
+  persistHexTerrain(current);
+  return current;
+}
+
+export function removeHexBiome(hexId) {
+  const current = { ...getHexTerrain() };
+  if (current[hexId]) {
+    delete current[hexId];
+    persistHexTerrain(current);
+  }
+  return current;
+}
+
+// --- Ríos Revelados por Hexágono ---
+export function getRevealedRivers() {
+  if (hexRiversCache !== null) return hexRiversCache;
+  try {
+    const raw = localStorage.getItem(HEX_RIVERS_KEY);
+    hexRiversCache = raw ? JSON.parse(raw) : [];
+  } catch (err) {
+    hexRiversCache = [];
+  }
+  return hexRiversCache;
+}
+
+export function subscribeRevealedRivers(callback) {
+  hexRiversListeners.push(callback);
+  callback(getRevealedRivers());
+  return () => {
+    hexRiversListeners = hexRiversListeners.filter(cb => cb !== callback);
+  };
+}
+
+function notifyHexRiversListeners() {
+  const data = getRevealedRivers();
+  hexRiversListeners.forEach(cb => {
+    try { cb(data); } catch (e) { console.error(e); }
+  });
+}
+
+function persistRevealedRivers(riversList) {
+  hexRiversCache = riversList;
+  try {
+    localStorage.setItem(HEX_RIVERS_KEY, JSON.stringify(riversList));
+  } catch (err) {
+    console.error("Error guardando ríos:", err);
+  }
+  notifyHexRiversListeners();
+  pushStateToCloud();
+}
+
+export function toggleHexRiver(hexId) {
+  const list = [...getRevealedRivers()];
+  const idx = list.indexOf(hexId);
+  if (idx !== -1) {
+    list.splice(idx, 1);
+  } else {
+    list.push(hexId);
+  }
+  persistRevealedRivers(list);
+  return list;
+}
+
+export function removeHexRiver(hexId) {
+  const list = getRevealedRivers();
+  if (list.includes(hexId)) {
+    persistRevealedRivers(list.filter(id => id !== hexId));
+  }
+  return getRevealedRivers();
+}
+
 // --- Copia de Seguridad ---
 export function exportBackup() {
   const backupObject = {
-    version: 4,
+    version: 5,
     date: new Date().toISOString(),
     markers: getMarkers(),
     party: getPartyPosition(),
     route: getRoute(),
+    hexTerrain: getHexTerrain(),
+    hexRivers: getRevealedRivers(),
     factions: getFactions(),
     hexFactions: getHexFactions(),
     dmSettings: getDmMapSettings()
@@ -643,7 +796,7 @@ export function exportBackup() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `chult_campana_${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `campana_mapa_${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -660,7 +813,6 @@ export function importBackup(file) {
           pushStateToCloud();
           resolve(imported.length);
         } else if (imported && Array.isArray(imported.markers)) {
-          // Versión 2, 3 o 4 con grupo, ruta, marcadores y facciones
           persistMarkers(imported.markers);
           notifyListeners();
           if (imported.party) {
@@ -668,6 +820,12 @@ export function importBackup(file) {
           }
           if (imported.route !== undefined) {
             saveRoute(imported.route);
+          }
+          if (imported.hexTerrain && typeof imported.hexTerrain === "object") {
+            persistHexTerrain(imported.hexTerrain);
+          }
+          if (Array.isArray(imported.hexRivers)) {
+            persistRevealedRivers(imported.hexRivers);
           }
           if (Array.isArray(imported.factions)) {
             factionsCache = imported.factions;

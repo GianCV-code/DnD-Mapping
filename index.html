@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
-  <title>Exploración de Chult — Bitácora de Campaña</title>
+  <title>Mapa de Campaña — Exploración</title>
   
   <!-- Tipografías temáticas Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   
-  <link rel="stylesheet" href="styles.css?v=3.0">
+  <link rel="stylesheet" href="styles.css?v=3.1">
 </head>
 <body>
   <!-- Contenedor Principal de la Aplicación -->
@@ -19,8 +19,8 @@
     <!-- Barra Superior de Navegación -->
     <header class="top-nav-bar">
       <div class="nav-branding">
-        <h1 class="nav-title">CHULT</h1>
-        <span class="nav-subtitle">Bitácora de Campaña</span>
+        <h1 class="nav-title">EXPLORACIÓN</h1>
+        <span class="nav-subtitle">Mapa de Campaña</span>
       </div>
 
       <!-- Indicador de Modo y Botones Principales -->
@@ -33,12 +33,17 @@
 
         <div id="mode-status-pill" class="status-pill mode-explore">
           <span class="status-dot"></span>
-          <span id="mode-text">Modo: Explorar</span>
+          <span id="mode-text">Explorar</span>
         </div>
 
-        <button id="btn-add-pin" class="btn btn-primary" title="Colocar un nuevo marcador en el mapa">
+        <button id="btn-terrain" class="btn btn-primary" title="Registrar terreno descubierto">
+          <span class="btn-icon">🗺️</span>
+          <span class="btn-label">Terreno</span>
+        </button>
+
+        <button id="btn-add-pin" class="btn btn-secondary" title="Añadir nota o marcador en el mapa">
           <span class="btn-icon">📍</span>
-          <span class="btn-label">+ Añadir Pin</span>
+          <span class="btn-label">+ Nota</span>
         </button>
 
         <button id="btn-measure" class="btn btn-secondary" title="Trazar camino y medir distancias">
@@ -67,23 +72,32 @@
       </div>
     </header>
 
+    <!-- Barra Flotante de Terreno -->
+    <div id="terrain-bar" class="terrain-bar hidden">
+      <div id="terrain-palette" class="terrain-bar-row"></div>
+      <div class="terrain-bar-footer">
+        <span id="terrain-hint">Clic en un hexágono para colocar · Repite clic para cambiar estilo</span>
+        <button id="btn-close-terrain" class="btn-close-subtle" title="Cerrar">✕</button>
+      </div>
+    </div>
+
     <!-- Barra de Herramientas de DM (Solo activa al desbloquear con PIN) -->
     <div id="dm-toolbar" class="dm-toolbar hidden">
       <div class="dm-toolbar-content">
         <div class="dm-toolbar-brand">
           <span class="dm-badge">👑 MODO DM</span>
-          <span id="dm-active-map-name" class="dm-active-map-tag">Mapa: Chult DM</span>
+          <span id="dm-active-map-name" class="dm-active-map-tag">Mapa: DM</span>
         </div>
 
         <div class="dm-toolbar-actions">
-          <button id="btn-dm-lens" class="btn-dm-action" title="Lupa Peeking (Revelar mapa DM al mover el cursor)">
+          <button id="btn-dm-lens" class="btn-dm-action" title="Inspeccionar el mapa completo al mover el cursor">
             <span class="btn-icon">🔍</span>
             <span class="btn-label">Lupa</span>
           </button>
 
-          <button id="btn-dm-full-map" class="btn-dm-action" title="Ver todo el mapa completo de DM">
+          <button id="btn-dm-full-map" class="btn-dm-action" title="Mostrar el mapa completo">
             <span class="btn-icon">🗺️</span>
-            <span class="btn-label">Mapa DM</span>
+            <span class="btn-label">Mapa completo</span>
           </button>
 
           <button id="btn-dm-factions-toggle" class="btn-dm-action" title="Territorios y Facciones">
@@ -155,6 +169,14 @@
     <main id="map-viewport" class="map-viewport cursor-grab">
       <div id="map-container" class="map-container">
         <img id="map-image" src="mapa_jugador.jpg" alt="Mapa del Jugador" draggable="false">
+        <div id="hex-tiles-layer" class="hex-tiles-layer"></div>
+        <svg id="hex-grid-svg" class="hex-grid-svg" viewBox="0 0 2816 2048" fill="none"></svg>
+        <svg id="dm-rivers-svg" class="dm-rivers-svg" viewBox="0 0 2816 2048">
+          <defs>
+            <clipPath id="dm-rivers-clip"></clipPath>
+          </defs>
+          <image href="assets/rivers-layer.png" x="0" y="0" width="2816" height="2048" clip-path="url(#dm-rivers-clip)" />
+        </svg>
         <img id="dm-map-image" class="dm-map-image hidden" src="mapa_dm.jpg" alt="Mapa del DM" draggable="false">
         <div id="peeking-lens-ring" class="peeking-lens-ring hidden"></div>
         <svg id="factions-svg" class="factions-svg" viewBox="0 0 2816 2048"></svg>
@@ -166,6 +188,8 @@
         <div id="measure-badge" class="measure-badge hidden"></div>
         <div id="route-badge" class="route-badge hidden"></div>
       </div>
+
+      <div id="quick-toast" class="quick-toast"></div>
 
       <!-- Controles Flotantes de Zoom -->
       <div class="floating-zoom-controls">
@@ -514,6 +538,6 @@
 
   </div>
 
-  <script type="module" src="app.js?v=3.0"></script>
+  <script type="module" src="app.js?v=3.1"></script>
 </body>
 </html>

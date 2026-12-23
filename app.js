@@ -28,9 +28,45 @@ import {
   saveDmMapSettings,
   getCustomDmMapImage,
   saveCustomDmMapImage,
-  subscribeSyncStatus
+  subscribeSyncStatus,
+  getHexTerrain,
+  subscribeHexTerrain,
+  setHexBiome,
+  removeHexBiome,
+  getRevealedRivers,
+  subscribeRevealedRivers,
+  toggleHexRiver,
+  removeHexRiver
 } from "./storage.js";
 import { MapViewer } from "./map-viewer.js";
+
+const TERRAIN_BIOMES = [
+  { id: "forest", label: "Bosque", files: ["forest_1.webp", "forest_2.webp", "forest_3.webp", "forest_4.webp", "forest_5.webp"] },
+  { id: "plains", label: "Pradera", files: ["plains_1.webp", "plains_2.webp", "plains_3.webp", "plains_4.webp", "plains_5.webp"] },
+  { id: "hill", label: "Colina", files: ["hill_1.webp", "hill_2.webp", "hill_3.webp", "hill_4.webp", "hill_5.webp"] },
+  { id: "mountain", label: "Montaña", files: ["mountain_1.webp", "mountain_2.webp", "mountain_3.webp", "mountain_4.webp"] },
+  { id: "swamp", label: "Pantano", files: ["swamp_1.webp", "swamp_2.webp", "swamp_3.webp", "swamp_4.webp", "swamp_5.webp"] },
+  { id: "volcano", label: "Volcán", files: ["volcano_1.webp", "volcano_2.webp"] },
+  { id: "water", label: "Agua", files: ["water_1.webp", "water_2.webp", "water_3.webp", "water_4.webp"] },
+  { id: "ruins", label: "Ruinas", files: ["ruins_1.webp"] },
+  { id: "settlement", label: "Aldea", files: ["settlement_1.webp", "settlement_2.webp", "settlement_3.webp", "settlement_4.webp"] }
+];
+
+const WATER_HEXES = new Set([
+  "0316","0402","0403","0416","0417","0501","0502","0503","0515","0516",
+  "0601","0602","0603","0615","0616","0617","0701","0715","0716","0801",
+  "0802","0811","0815","0816","0817","0901","0909","0915","0916","1001",
+  "1002","1010","1016","1017","1101","1107","1108","1115","1116","1205",
+  "1206","1207","1208","1216","1217","1304","1305","1306","1307","1316",
+  "1405","1406","1407","1416","1417","1504","1505","1506","1507","1515",
+  "1516","1605","1606","1607","1616","1617","1705","1706","1712","1715",
+  "1716","1805","1806","1807","1813","1816","1817","1902","1903","1906",
+  "1907","1911","1912","1916","2001","2002","2003","2010","2011","2016",
+  "2017","2101","2102","2103","2109","2110","2111","2116","2201","2202",
+  "2203","2206","2208","2209","2210","2211","2216","2217","2301","2302",
+  "2303","2304","2305","2307","2309","2316","2401","2402","2403","2404",
+  "2405","2410","2416","2417","2501","2502","2503","2516","2603","2616","2617"
+]);
 
 function initApp() {
   // Estado local de la interfaz
@@ -47,14 +83,22 @@ function initApp() {
   let isPaintingFactions = false;
   let activeFactionId = null;
 
+  // Estado de Terreno
+  let activeTerrainTool = "forest"; // biomeId | "river" | "erase"
+  let toastTimer = null;
+
   // Elementos DOM Principales
   const viewportEl = document.getElementById("map-viewport");
   const mapContainerEl = document.getElementById("map-container");
   const mapImageEl = document.getElementById("map-image");
+  const hexTilesLayerEl = document.getElementById("hex-tiles-layer");
+  const hexGridSvgEl = document.getElementById("hex-grid-svg");
+  const riversClipEl = document.getElementById("dm-rivers-clip");
   const dmMapImageEl = document.getElementById("dm-map-image");
   const peekingLensRingEl = document.getElementById("peeking-lens-ring");
   const factionsSvgEl = document.getElementById("factions-svg");
   const hexNumbersSvgEl = document.getElementById("hex-numbers-svg");
+  const quickToastEl = document.getElementById("quick-toast");
   const markersLayerEl = document.getElementById("markers-layer");
   const partyLayerEl = document.getElementById("party-layer");
   const routeSvgEl = document.getElementById("route-svg");
@@ -85,6 +129,11 @@ function initApp() {
   // Barra de estado y modo
   const modeStatusPill = document.getElementById("mode-status-pill");
   const modeText = document.getElementById("mode-text");
+  const btnTerrain = document.getElementById("btn-terrain");
+  const terrainBar = document.getElementById("terrain-bar");
+  const terrainPalette = document.getElementById("terrain-palette");
+  const terrainHint = document.getElementById("terrain-hint");
+  const btnCloseTerrain = document.getElementById("btn-close-terrain");
   const btnAddPin = document.getElementById("btn-add-pin");
   const btnMeasure = document.getElementById("btn-measure");
   const btnLocateParty = document.getElementById("btn-locate-party");
@@ -207,6 +256,9 @@ function initApp() {
     peekingLensRingEl,
     factionsSvgEl,
     hexNumbersSvgEl,
+    hexTilesLayerEl,
+    hexGridSvgEl,
+    riversClipEl,
     markersLayerEl,
     partyLayerEl,
     routeSvgEl,
@@ -223,6 +275,9 @@ function initApp() {
       if (isDmUnlocked && isPaintingFactions && activeFactionId) {
         toggleHexFaction(hexId, activeFactionId);
       }
+    },
+    onTerrainHexClick: (hexId) => {
+      handleTerrainHexClick(hexId);
     },
     onMapClick: (percentX, percentY) => {
       const pxX = (percentX / 100) * 2816;
@@ -301,6 +356,91 @@ function initApp() {
     renderSidebarList();
   });
 
+  // Suscribirse a terrenos y ríos (sincronizados en vivo)
+  subscribeHexTerrain((terrainMap) => {
+    mapViewer.renderHexTerrain(terrainMap, TERRAIN_BIOMES);
+  });
+
+  subscribeRevealedRivers((riversList) => {
+    mapViewer.renderRevealedRivers(riversList);
+  });
+
+  function showQuickToast(msg) {
+    if (!quickToastEl) return;
+    quickToastEl.textContent = msg;
+    quickToastEl.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => quickToastEl.classList.remove("show"), 2200);
+  }
+
+  function handleTerrainHexClick(hexId) {
+    if (activeTerrainTool === "river") {
+      const current = getRevealedRivers();
+      if (current.includes(hexId)) {
+        toggleHexRiver(hexId);
+      } else if (!WATER_HEXES.has(hexId)) {
+        showQuickToast("No hay río en este hexágono.");
+      } else {
+        toggleHexRiver(hexId);
+      }
+    } else if (activeTerrainTool === "erase") {
+      const currentRivers = getRevealedRivers();
+      if (currentRivers.includes(hexId)) {
+        removeHexRiver(hexId);
+      } else {
+        removeHexBiome(hexId);
+      }
+    } else {
+      const biome = TERRAIN_BIOMES.find(b => b.id === activeTerrainTool);
+      if (!biome) return;
+      setHexBiome(hexId, biome.id, biome.files.length);
+    }
+  }
+
+  function renderTerrainPalette() {
+    if (!terrainPalette) return;
+    const biomeChips = TERRAIN_BIOMES.map(b => `
+      <button type="button" class="terrain-chip ${activeTerrainTool === b.id ? "active" : ""}" data-tool="${b.id}">
+        <img src="assets/hex-tiles/${b.files[0]}" alt="">
+        <span>${b.label}</span>
+      </button>
+    `).join("");
+
+    terrainPalette.innerHTML = `
+      ${biomeChips}
+      <span class="terrain-divider"></span>
+      <button type="button" class="terrain-chip river-chip ${activeTerrainTool === "river" ? "active" : ""}" data-tool="river">
+        <span class="terrain-chip-icon">🌊</span>
+        <span>Río</span>
+      </button>
+      <button type="button" class="terrain-chip erase-chip ${activeTerrainTool === "erase" ? "active" : ""}" data-tool="erase">
+        <span class="terrain-chip-icon">🧹</span>
+        <span>Borrar</span>
+      </button>
+    `;
+
+    terrainPalette.querySelectorAll("[data-tool]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeTerrainTool = btn.dataset.tool;
+        mapViewer.setMode("paint_terrain", activeTerrainTool);
+        renderTerrainPalette();
+        updateTerrainHint();
+      });
+    });
+    updateTerrainHint();
+  }
+
+  function updateTerrainHint() {
+    if (!terrainHint) return;
+    if (activeTerrainTool === "river") {
+      terrainHint.textContent = "Clic en un hexágono para añadir o quitar el río";
+    } else if (activeTerrainTool === "erase") {
+      terrainHint.textContent = "Clic en un hexágono para limpiar río o terreno";
+    } else {
+      terrainHint.textContent = "Clic en un hexágono para colocar · Repite clic para cambiar estilo";
+    }
+  }
+
   function updateRouteBarUI(routeData) {
     if (!routeBarStats) return;
     if (!routeData || !routeData.points || routeData.points.length === 0) {
@@ -321,8 +461,24 @@ function initApp() {
   }
 
   // ==========================================================================
-  // Manejo de Modos: Explorar, Añadir Pin, Medir, Mover Grupo
+  // Manejo de Modos: Explorar, Terreno, Añadir Nota, Medir, Mover Grupo
   // ==========================================================================
+  if (btnTerrain) {
+    btnTerrain.addEventListener("click", () => {
+      if (mapViewer.mode === "paint_terrain") {
+        setExploreMode();
+      } else {
+        setTerrainMode();
+      }
+    });
+  }
+
+  if (btnCloseTerrain) {
+    btnCloseTerrain.addEventListener("click", () => {
+      setExploreMode();
+    });
+  }
+
   btnAddPin.addEventListener("click", () => {
     if (mapViewer.mode === "add_pin" || mapViewer.mode === "move_marker") {
       setExploreMode();
@@ -339,61 +495,96 @@ function initApp() {
     }
   });
 
-  function setExploreMode() {
-    pendingMoveMarkerId = null;
-    mapViewer.setMode("explore");
+  function closeOtherToolbars() {
     routeControlBar.classList.add("hidden");
-    modeStatusPill.className = "status-pill mode-explore";
-    modeText.textContent = "Modo: Explorar";
+    if (terrainBar) terrainBar.classList.add("hidden");
+    document.body.classList.remove("terrain-open");
+    if (isPaintingFactions) {
+      isPaintingFactions = false;
+      btnDmFactionsToggle.classList.remove("active");
+      dmFactionsSubpanel.classList.add("hidden");
+    }
+  }
 
-    btnAddPin.classList.remove("btn-secondary");
-    btnAddPin.classList.add("btn-primary");
-    btnAddPin.innerHTML = '<span class="btn-icon">📍</span><span class="btn-label">+ Añadir Pin</span>';
+  function resetNavButtons() {
+    if (btnTerrain) {
+      btnTerrain.classList.remove("btn-secondary");
+      btnTerrain.classList.add("btn-primary");
+      btnTerrain.innerHTML = '<span class="btn-icon">🗺️</span><span class="btn-label">Terreno</span>';
+    }
+    btnAddPin.classList.remove("btn-primary");
+    btnAddPin.classList.add("btn-secondary");
+    btnAddPin.innerHTML = '<span class="btn-icon">📍</span><span class="btn-label">+ Nota</span>';
 
     btnMeasure.classList.remove("btn-primary");
     btnMeasure.classList.add("btn-secondary");
     btnMeasure.innerHTML = '<span class="btn-icon">📏</span><span class="btn-label">Camino</span>';
   }
 
+  function setExploreMode() {
+    pendingMoveMarkerId = null;
+    closeOtherToolbars();
+    mapViewer.setMode("explore");
+    modeStatusPill.className = "status-pill mode-explore";
+    modeText.textContent = "Explorar";
+    resetNavButtons();
+  }
+
+  function setTerrainMode() {
+    pendingMoveMarkerId = null;
+    closeOtherToolbars();
+    resetNavButtons();
+    mapViewer.setMode("paint_terrain", activeTerrainTool);
+    if (terrainBar) terrainBar.classList.remove("hidden");
+    document.body.classList.add("terrain-open");
+    renderTerrainPalette();
+
+    modeStatusPill.className = "status-pill mode-adding";
+    modeText.textContent = "Terreno";
+
+    if (btnTerrain) {
+      btnTerrain.classList.remove("btn-primary");
+      btnTerrain.classList.add("btn-secondary");
+      btnTerrain.innerHTML = '<span class="btn-icon">✕</span><span class="btn-label">Cerrar</span>';
+    }
+  }
+
   function setAddPinMode() {
     pendingMoveMarkerId = null;
+    closeOtherToolbars();
+    resetNavButtons();
     mapViewer.setMode("add_pin");
-    routeControlBar.classList.add("hidden");
     modeStatusPill.className = "status-pill mode-adding";
-    modeText.textContent = "📍 Toca el mapa donde deseas colocar el pin";
+    modeText.textContent = "Añadir nota";
 
-    btnAddPin.classList.remove("btn-primary");
-    btnAddPin.classList.add("btn-secondary");
+    btnAddPin.classList.remove("btn-secondary");
+    btnAddPin.classList.add("btn-primary");
     btnAddPin.innerHTML = '<span class="btn-icon">✕</span><span class="btn-label">Cancelar</span>';
-
-    btnMeasure.classList.remove("btn-primary");
-    btnMeasure.classList.add("btn-secondary");
   }
 
   function setMoveMarkerMode() {
+    closeOtherToolbars();
+    resetNavButtons();
     mapViewer.setMode("move_marker");
-    routeControlBar.classList.add("hidden");
     modeStatusPill.className = "status-pill mode-adding";
-    modeText.textContent = "📍 Toca el nuevo hexágono para mover el pin";
+    modeText.textContent = "Toca el hexágono de destino";
 
-    btnAddPin.classList.remove("btn-primary");
-    btnAddPin.classList.add("btn-secondary");
+    btnAddPin.classList.remove("btn-secondary");
+    btnAddPin.classList.add("btn-primary");
     btnAddPin.innerHTML = '<span class="btn-icon">✕</span><span class="btn-label">Cancelar</span>';
   }
 
   function setMeasureMode() {
+    closeOtherToolbars();
+    resetNavButtons();
     mapViewer.setMode("measure");
     routeControlBar.classList.remove("hidden");
     modeStatusPill.className = "status-pill mode-adding";
-    modeText.textContent = "Modo: Trazar Camino (Doble clic fija)";
+    modeText.textContent = "Camino";
 
     btnMeasure.classList.remove("btn-secondary");
     btnMeasure.classList.add("btn-primary");
-    btnMeasure.innerHTML = '<span class="btn-icon">✕</span><span class="btn-label">Cerrar Camino</span>';
-
-    btnAddPin.classList.remove("btn-secondary");
-    btnAddPin.classList.add("btn-primary");
-    btnAddPin.innerHTML = '<span class="btn-icon">📍</span><span class="btn-label">+ Añadir Pin</span>';
+    btnMeasure.innerHTML = '<span class="btn-icon">✕</span><span class="btn-label">Cerrar</span>';
   }
 
   // Botones de acción de la barra de camino
@@ -429,6 +620,9 @@ function initApp() {
         e.preventDefault();
         setExploreMode();
       }
+    } else if (e.key === "Escape" && mapViewer.mode === "paint_terrain") {
+      e.preventDefault();
+      setExploreMode();
     }
   });
 
@@ -1002,11 +1196,13 @@ function initApp() {
   // --- Herramienta de Delimitación de Facciones ---
   btnDmFactionsToggle.addEventListener("click", () => {
     if (!isDmUnlocked) return;
-    isPaintingFactions = !isPaintingFactions;
-    btnDmFactionsToggle.classList.toggle("active", isPaintingFactions);
-    dmFactionsSubpanel.classList.toggle("hidden", !isPaintingFactions);
-
-    if (isPaintingFactions) {
+    const nextState = !isPaintingFactions;
+    if (nextState) {
+      closeOtherToolbars();
+      resetNavButtons();
+      isPaintingFactions = true;
+      btnDmFactionsToggle.classList.add("active");
+      dmFactionsSubpanel.classList.remove("hidden");
       mapViewer.setMode("paint_faction");
       const factions = getFactions();
       if (!activeFactionId && factions.length > 0) {
